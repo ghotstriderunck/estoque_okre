@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111827">
+    <meta name="description" content="Painel demonstrativo de estoque e distribuição entre lojas.">
+    <title> Estoque e distribuição</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <section id="auth-gate" class="auth-gate" hidden>
+        <form id="auth-form" class="auth-card">
+            <span class="auth-mark">O</span>
+            <p class="eyebrow">OKRE IMÓVEIS · ESTOQUE</p>
+            <h1>Acessar o estoque</h1>
+            <p class="auth-description">Entre com seu e-mail e senha para acessar o inventário compartilhado.</p>
+            <label>E-mail<input name="email" type="email" autocomplete="username" required placeholder="voce@empresa.com"></label>
+            <label>Senha<input name="password" type="password" autocomplete="current-password" required placeholder="Sua senha"></label>
+            <p id="auth-message" class="auth-message" role="alert"></p>
+            <button class="button button-primary auth-submit" type="submit">Entrar</button>
+            <small>O acesso é criado pelo administrador do projeto.</small>
+        </form>
+    </section>
+    <div class="app-shell" id="app-shell">
+        <aside class="sidebar" id="sidebar">
+            <a class="brand" href="#" data-view="dashboard" aria-label="OKRE, início">
+                <span class="brand-mark" aria-hidden="true">O</span>
+                <span class="brand-copy"><strong>OKRE IMOVÉIS</strong><small>ESTOQUE & DISTRIBUIÇÃO</small></span>
+            </a>
+
+            <div class="workspace-label">OPERAÇÃO</div>
+            <nav class="navigation" aria-label="Navegação principal">
+                <button class="nav-link active" data-view="dashboard"><span class="nav-icon">◫</span>Visão geral</button>
+                <button class="nav-link" data-view="inventory"><span class="nav-icon">▤</span>Estoque central</button>
+                <button class="nav-link" data-view="stores"><span class="nav-icon">⌂</span>Lojas <span class="nav-count">4</span></button>
+                <button class="nav-link" data-view="transfers"><span class="nav-icon">⇄</span>Transferências <span class="nav-count" id="pending-count">0</span></button>
+                <button class="nav-link" data-view="movements"><span class="nav-icon">↗</span>Movimentações</button>
+                <button class="nav-link" data-view="reports"><span class="nav-icon">▥</span>Relatórios</button>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="sidebar-note" id="storage-note">
+                    <span class="note-icon">i</span>
+                    <div><strong>Modo de armazenamento local</strong><p>Este navegador ainda não está conectado ao estoque compartilhado.</p></div>
+                </div>
+                <button class="reset-link" data-action="reset-demo"><span>↻</span> Restaurar dados iniciais</button>
+                <div class="profile">
+                    <span class="avatar">OP</span>
+                    <span><strong>Operação</strong><small>Administrador local</small></span>
+                    <span class="profile-more">•••</span>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-area">
+            <header class="topbar">
+                <div class="mobile-brand"><span class="brand-mark">A</span><strong>armazém</strong></div>
+                <div class="breadcrumb"><span>Operação</span><span class="crumb-separator">/</span><strong id="breadcrumb-current">Visão geral</strong></div>
+                <div class="topbar-actions">
+                    <label class="search-box">
+                        <span aria-hidden="true">⌕</span>
+                        <input id="global-search" type="search" placeholder="Buscar produtos, lojas..." autocomplete="off" aria-label="Buscar nesta tela">
+                        <kbd>⌘ K</kbd>
+                    </label>
+                    <span class="demo-pill" id="connection-pill"><span></span> MODO LOCAL</span>
+                    <button id="signout-button" class="button button-outline signout-button" type="button" hidden>Sair</button>
+                </div>
+            </header>
+            <div class="demo-banner" id="data-mode-banner"><span>ⓘ</span><div><strong>Modo local:</strong> as alterações são salvas apenas neste navegador. Configure o Supabase para compartilhar o estoque com a equipe.</div></div>
+            <section id="view" class="view-content" aria-live="polite"></section>
+        </main>
+    </div>
+    <div id="modal-root"></div>
+    <div id="toast-root" class="toast-root" aria-live="polite"></div>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,1070 @@
+const STORAGE_KEY = 'armazem_distribuicao_demo_v1';
+const STORE_LIST = [
+    { id: 'centro', name: 'Loja Botafogo', neighborhood: 'Centro' },
+    { id: 'norte', name: 'Loja Copacabana', neighborhood: 'Jardim Norte' },
+    { id: 'sul', name: 'Loja Ipanema', neighborhood: 'Vila Sul' },
+    { id: 'leste', name: 'Loja Leblon', neighborhood: 'Parque Leste' }
+];
+const STATUS_LABELS = {
+    draft: 'Rascunho',
+    separating: 'Em separação',
+    shipped: 'Enviada',
+    received: 'Recebida',
+    cancelled: 'Cancelada'
+};
+const VIEW_LABELS = {
+    dashboard: 'Visão geral',
+    inventory: 'Estoque central',
+    stores: 'Lojas',
+    'store-detail': 'Estoque da loja',
+    transfers: 'Transferências',
+    movements: 'Movimentações',
+    reports: 'Relatórios'
+};
+
+function createDemoState() {
+    const products = [
+        { id: 'p-cafe', name: 'Café torrado 500 g', category: 'Mercearia', unit: 'pacote', minStock: 1, stock: { central: 9, centro: 2, norte: 3, sul: 4, leste: 4 } },
+        { id: 'p-acucar', name: 'Açúcar refinado 1 kg', category: 'Mercearia', unit: 'pacote', minStock: 1, stock: { central: 10, centro: 8, norte: 2, sul: 2, leste: 1 } },
+        { id: 'p-toalha', name: 'Papel Toalha', category: 'Limpeza', unit: 'fardo', minStock: 2, stock: { central: 32, centro: 30, norte: 2, sul: 2, leste: 2 } },
+        { id: 'p-feijao', name: 'Capsulas Nescafe', category: 'Mercearia', unit: 'caixa', minStock: 1, stock: { central: 14, centro: 10, norte: 1, sul: 2, leste: 1 } },
+        { id: 'p-leite', name: 'Capsulas Cafe expresso', category: 'Mercearia', unit: 'caixa', minStock: 0, stock: { central: 15, centro: 16, norte: 0, sul: 0, leste: 0 } },
+        { id: 'p-detergente', name: 'Detergente 5lts', category: 'Limpeza', unit: 'unidade', minStock: 1, stock: { central: 18, centro: 20, norte: 1, sul: 2, leste: 1 } },
+        { id: 'p-sabonete', name: 'Sabonete Liquido 5lts', category: 'Limpeza', unit: 'unidade', minStock: 1, stock: { central: 11, centro: 8, norte: 1, sul: 2, leste: 1 } },
+        { id: 'p-papel', name: 'Papel higiênico interfolhado', category: 'Higiene', unit: 'caixa', minStock: 1, stock: { central: 13, centro: 13, norte: 1, sul: 1, leste: 1 } },
+        { id: 'p-sashe', name: 'Açucar sashe', category: 'Mercearia', unit: 'caixa', minStock: 1, stock: { central: 58, centro: 5, norte: 1, sul: 1, leste: 1 } },
+        { id: 'p-adocante', name: 'Adoçante Liquído', category: 'Mercearia', unit: 'unidade', minStock: 1, stock: { central: 17, centro: 6, norte: 1, sul: 3, leste: 1 } },
+        { id: 'p-adocanteempo', name: 'Adoçante em pó', category: 'Mercearia', unit: 'caixa', minStock: 1, stock: { central: 8, centro: 10, norte: 1, sul: 1, leste: 1 } },
+        { id: 'p-faca', name: 'Faca Descartável', category: 'Utilidades', unit: 'pacote', minStock: 1, stock: { central: 4, centro: 7, norte: 0, sul: 0, leste: 0 } },
+        { id: 'p-colher', name: 'colher Descartável', category: 'Utilidades', unit: 'pacote', minStock:1, stock: { central: 4, centro: 7, norte: 2, sul: 1, leste: 2 } },
+        { id: 'p-garfo', name: 'Garfo Descartável', category: 'Utilidades', unit: 'pacote', minStock: 6, stock: { central: 4, centro: 7, norte: 5, sul: 2, leste: 0 } },
+        { id: 'p-prato', name: 'Prato Descartável', category: 'Utilidades', unit: 'pacote', minStock: 6, stock: { central: 6, centro: 7, norte: 5, sul: 1, leste: 0 } },
+        { id: 'p-guardanapo', name: 'Guardanapo de papel', category: 'Utilidades', unit: 'pacote', minStock: 6, stock: { central: 10, centro: 7, norte: 5, sul: 0, leste: 0 } },
+        { id: 'p-mexedor_cafe', name: 'Mexedor de café', category: 'Utilidades', unit: 'pacote', minStock: 6, stock: { central: 4, centro: 0, norte: 0, sul: 0, leste: 1 } },
+        { id: 'p-Filtro_cafe', name: 'Filtro café N4', category: 'Utilidades', unit: 'pacote', minStock: 6, stock: { central: 4, centro: 7, norte: 2, sul: 1, leste: 0 } },
+        { id: 'p-Alcool', name: 'Alcool', category: 'Utilidades', unit: 'pacote', minStock: 6, stock: { central: 16, centro: 7, norte: 4, sul: 1, leste: 2 } },
+        { id: 'p-cloro', name: 'Alvejante cloro', category: 'Utilidades', unit: 'pacote', minStock: 6, stock: { central: 15, centro: 7, norte: 1, sul: 3, leste: 1 } },
+        { id: 'p-desifetante', name: 'Desifetante', category: 'Utilidades', unit: 'pacote', minStock: 6, stock: { central: 20, centro: 7, norte: 1, sul: 1, leste: 1 } },
+        { id: 'p-Bom_ar', name: 'Bom Ar', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 19, centro: 7, norte: 51, sul: 1, leste: 2 } },
+        { id: 'p-esponja', name: 'Esponja Louças', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 20, centro: 7, norte: 51, sul: 2, leste: 1 } },
+        { id: 'p-flanelas', name: 'Flanelas', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 60, centro: 7, norte: 53, sul: 2, leste: 0 } },
+        { id: 'p-limpa_vidros', name: 'Limpa Vidros', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 16, centro: 7, norte: 1, sul: 2, leste: 0 } },
+        { id: 'p-lustra_moveis', name: 'Lustra moveis', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 14, centro: 7, norte: 3, sul: 4, leste: 1 } },
+        { id: 'p-pano_chao', name: 'Pano de chão', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 30, centro: 7, norte: 3, sul: 2, leste: 2 } },
+        { id: 'p-pano_prato', name: 'Pano de prato', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 4, centro: 7, norte: 2, sul: 1, leste: 0 } },
+        { id: 'p-perfex', name: 'Perfex', category: 'Limpeza', unit: 'pacote', minStock: 6, stock: { central: 5, centro: 7, norte: 4, sul: 1, leste: 2 } },
+        { id: 'p-pedras_sanitarias', name: 'Pedras sanitarias', category: 'Limpeza', unit: 'caixa', minStock: 6, stock: { central: 61, centro: 7, norte: 3, sul: 0, leste: 4 } },
+        { id: 'p-saco40', name: 'Saco de lixo 40lts', category: 'Limpeza', unit: 'pacote', minStock: 6, stock: { central: 9, centro: 7, norte: 2, sul: 2, leste: 1 } },
+        { id: 'p-saco60', name: 'Saco de lixo 60lts', category: 'Limpeza', unit: 'pacote', minStock: 6, stock: { central: 9, centro: 7, norte: 2, sul: 3, leste: 1 } },
+        { id: 'p-saco100', name: 'Saco de lixo 100lts', category: 'Limpeza', unit: 'pacote', minStock: 6, stock: { central: 9, centro: 7, norte: 1, sul: 1, leste: 1 } },
+        { id: 'p-sapolio_cremoso', name: 'Sapolio Cremoso', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 9, centro: 7, norte: 1, sul: 1, leste: 1 } },
+        { id: 'p-sapolio_cloro', name: 'Sapolio cloro', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 23, centro: 7, norte: 0, sul: 0, leste: 1 } },
+        { id: 'p-veja', name: 'Veja multiuso', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 25, centro: 7, norte: 1, sul: 1, leste: 1 } },
+        { id: 'p-baigon', name: 'Baigon sbp', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 18, centro: 7, norte: 1, sul: 2, leste: 0 } },
+        { id: 'p-nylon', name: 'Vassoura nylon', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 4, centro: 7, norte: 1, sul: 1, leste: 0 } },
+        { id: 'p-piacaba', name: 'Vassoura Piaçaba', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 2, centro: 7, norte: 1, sul: 1, leste: 0 } },
+        { id: 'p-rodo', name: 'Rodo', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 2, centro: 7, norte: 1, sul: 1, leste: 0 } },
+
+    ];
+    const today = new Date();
+    const daysAgo = (days) => {
+        const date = new Date(today);
+        date.setDate(date.getDate() - days);
+        return date.toISOString();
+    };
+    const movements = [
+        { id: 'm-1', createdAt: daysAgo(0), type: 'recebimento', productId: 'p-cafe', quantity: 18, from: 'Estoque central', to: 'Loja Botafogo', note: 'Reposição concluída' },
+        { id: 'm-2', createdAt: daysAgo(0), type: 'ajuste', productId: 'p-feijao', quantity: -2, from: 'Estoque central', to: 'Estoque central', note: 'Avaria identificada na conferência' },
+        { id: 'm-3', createdAt: daysAgo(1), type: 'separacao', productId: 'p-detergente', quantity: 12, from: 'Estoque central', to: 'Loja Copacabana', note: 'Transferência em separação' },
+        { id: 'm-4', createdAt: daysAgo(2), type: 'recebimento', productId: 'p-sashe', quantity: 10, from: 'Estoque central', to: 'Loja Ipanema', note: 'Reposição concluída' },
+        { id: 'm-5', createdAt: daysAgo(3), type: 'ajuste', productId: 'p-toalha', quantity: 24, from: 'Fornecedor', to: 'Estoque central', note: 'Entrada de compra' }
+    ];
+    return {
+        products,
+        stores: STORE_LIST.map((store) => ({ ...store })),
+        transfers: [
+            { id: 'TR-1048', productId: 'p-detergente', storeId: 'norte', quantity: 12, status: 'separating', createdAt: daysAgo(1), notes: 'Reposição semanal', receivedQuantity: null },
+            { id: 'TR-1047', productId: 'p-sashe', storeId: 'sul', quantity: 10, status: 'received', createdAt: daysAgo(2), notes: '', receivedQuantity: 10 },
+            { id: 'TR-1046', productId: 'p-papel', storeId: 'leste', quantity: 8, status: 'shipped', createdAt: daysAgo(0), notes: 'Prioridade para a loja', receivedQuantity: null },
+            { id: 'TR-1045', productId: 'p-acucar', storeId: 'centro', quantity: 6, status: 'draft', createdAt: daysAgo(0), notes: '', receivedQuantity: null }
+        ],
+        movements,
+        nextTransferNumber: 1049
+    };
+}
+
+function loadState() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return createDemoState();
+    const parsed = JSON.parse(saved);
+    if (!parsed || !Array.isArray(parsed.products) || !Array.isArray(parsed.transfers) || !Array.isArray(parsed.movements)) {
+        throw new Error('Os dados locais do estoque estão em um formato inválido.');
+    }
+    const seeds = createDemoState();
+    parsed.stores = STORE_LIST.map((store) => {
+        const existing = Array.isArray(parsed.stores) && parsed.stores.find((item) => item.id === store.id);
+        return existing ? { ...existing, ...store } : { ...store };
+    });
+    const existingIds = new Set(parsed.products.map((product) => product.id));
+    const existingNames = new Set(parsed.products.map((product) => product.name.toLocaleLowerCase('pt-BR')));
+    seeds.products.forEach((product) => {
+        if (!existingIds.has(product.id) && !existingNames.has(product.name.toLocaleLowerCase('pt-BR'))) {
+            parsed.products.push(JSON.parse(JSON.stringify(product)));
+        }
+    });
+    parsed.products.forEach((product) => {
+        const stock = product.stock || {};
+        product.stock = {
+            central: Number(stock.central || 0),
+            ...Object.fromEntries(parsed.stores.map((store) => [store.id, Number(stock[store.id] || 0)]))
+        };
+    });
+    if (JSON.stringify(parsed) !== saved) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+    }
+    return parsed;
+}
+
+let state = loadState();
+let currentView = 'dashboard';
+let searchTerm = '';
+let stockLocation = 'central';
+let selectedStoreId = STORE_LIST[0].id;
+let transferStatusFilter = 'all';
+let transferStoreFilter = 'all';
+let movementTypeFilter = 'all';
+let supabaseClient = null;
+let sharedReady = false;
+let sharedRevision = 0;
+let lastRemoteState = null;
+let saveQueue = Promise.resolve();
+let saveBlocked = false;
+let syncInProgress = false;
+let syncTimer = null;
+
+const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[character]));
+const formatNumber = (value) => new Intl.NumberFormat('pt-BR').format(value);
+const formatDate = (value, includeTime = false) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    return new Intl.DateTimeFormat('pt-BR', includeTime
+        ? { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }
+        : { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
+};
+const productById = (id) => state.products.find((product) => product.id === id);
+const storeById = (id) => state.stores.find((store) => store.id === id);
+const locationName = (id) => id === 'central' ? 'Estoque central' : storeById(id)?.name || id;
+const productTotal = (product) => Object.values(product.stock).reduce((sum, quantity) => sum + Number(quantity || 0), 0);
+const sumLocationStock = (location) => state.products.reduce((sum, product) => sum + Number(product.stock[location] || 0), 0);
+const isLowStock = (product, location) => Number(product.stock[location] || 0) <= Number(product.minStock || 0);
+const reservedQuantity = (productId) => state.transfers
+    .filter((transfer) => transfer.productId === productId && ['separating', 'shipped'].includes(transfer.status))
+    .reduce((sum, transfer) => sum + Number(transfer.quantity), 0);
+const availableQuantity = (productId) => Math.max(0, Number(productById(productId)?.stock.central || 0) - reservedQuantity(productId));
+const matchesSearch = (...values) => {
+    if (!searchTerm.trim()) return true;
+    const query = searchTerm.trim().toLocaleLowerCase('pt-BR');
+    return values.some((value) => String(value ?? '').toLocaleLowerCase('pt-BR').includes(query));
+};
+
+function copyState(value) {
+    return JSON.parse(JSON.stringify(value));
+}
+
+async function persist() {
+    if (!sharedReady) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        return true;
+    }
+    if (saveBlocked) {
+        if (lastRemoteState) state = copyState(lastRemoteState);
+        render();
+        showToast('A sincronização foi interrompida. Atualize a página antes de continuar.', 'error');
+        return false;
+    }
+
+    const snapshot = copyState(state);
+    syncInProgress = true;
+    const operation = saveQueue.then(async () => {
+        try {
+            if (saveBlocked) {
+                if (lastRemoteState) state = copyState(lastRemoteState);
+                render();
+                return false;
+            }
+            const { data, error } = await supabaseClient.rpc('save_stockroom_state', {
+                p_state: snapshot,
+                p_expected_revision: sharedRevision
+            });
+            if (error) throw error;
+
+            sharedRevision = Number(data);
+            lastRemoteState = copyState(snapshot);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+            return true;
+        } catch (error) {
+            saveBlocked = true;
+            let data = null;
+            let readError = null;
+            try {
+                const result = await supabaseClient
+                    .from('stockroom_state')
+                    .select('state, revision')
+                    .eq('id', 'main')
+                    .single();
+                data = result.data;
+                readError = result.error;
+            } catch (loadError) {
+                readError = loadError;
+            }
+            if (!readError && data) {
+                state = data.state;
+                sharedRevision = Number(data.revision);
+                lastRemoteState = copyState(data.state);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                render();
+            } else if (lastRemoteState) {
+                state = copyState(lastRemoteState);
+                render();
+            }
+            showToast(
+                readError
+                    ? 'Não foi possível salvar no banco. Atualize a página antes de continuar.'
+                    : 'Outra sessão alterou o estoque. Os dados mais recentes foram carregados; atualize antes de editar.',
+                'error'
+            );
+            console.error('Falha ao sincronizar o estoque compartilhado:', error);
+            return false;
+        } finally {
+            syncInProgress = false;
+        }
+    });
+    saveQueue = operation.catch(() => false);
+    return operation;
+}
+
+function showAuthGate(message = '') {
+    document.getElementById('auth-gate').hidden = false;
+    document.getElementById('app-shell').hidden = true;
+    document.getElementById('auth-message').textContent = message;
+    document.body.classList.remove('shared-mode');
+}
+
+function showSharedWorkspace(email) {
+    document.getElementById('auth-gate').hidden = true;
+    document.getElementById('app-shell').hidden = false;
+    document.body.classList.add('shared-mode');
+    document.getElementById('connection-pill').innerHTML = '<span></span> BANCO CONECTADO';
+    document.getElementById('data-mode-banner').innerHTML =
+        '<span>✓</span><div><strong>Estoque compartilhado:</strong> as alterações são salvas no Supabase e ficam disponíveis para os usuários autorizados.</div>';
+    document.getElementById('storage-note').innerHTML =
+        '<span class="note-icon">✓</span><div><strong>Banco compartilhado</strong><p>Dados visíveis para as contas autorizadas.</p></div>';
+    document.querySelector('.demo-caption').textContent = 'Estoque compartilhado · mudanças de outras sessões são atualizadas automaticamente.';
+    document.getElementById('signout-button').hidden = false;
+    document.querySelector('.reset-link').hidden = true;
+    const profile = document.querySelector('.profile > span:nth-child(2)');
+    profile.innerHTML = `<strong>Usuário autorizado</strong><small>${escapeHTML(email || 'Conta compartilhada')}</small>`;
+    document.querySelector('.avatar').textContent = (email || 'U').trim().charAt(0).toUpperCase();
+}
+
+function mergeCodeCatalog() {
+    let changed = false;
+    const seed = createDemoState();
+    const currentStores = Array.isArray(state.stores) ? state.stores : [];
+    state.stores = STORE_LIST.map((store) => {
+        const existing = currentStores.find((item) => item.id === store.id);
+        if (!existing || existing.name !== store.name || existing.neighborhood !== store.neighborhood) changed = true;
+        return existing ? { ...existing, ...store } : { ...store };
+    });
+
+    const existingIds = new Set(state.products.map((product) => product.id));
+    const existingNames = new Set(state.products.map((product) => product.name.toLocaleLowerCase('pt-BR')));
+    seed.products.forEach((product) => {
+        if (!existingIds.has(product.id) && !existingNames.has(product.name.toLocaleLowerCase('pt-BR'))) {
+            state.products.push(copyState(product));
+            existingIds.add(product.id);
+            existingNames.add(product.name.toLocaleLowerCase('pt-BR'));
+            changed = true;
+        }
+    });
+    state.products.forEach((product) => {
+        if (!product.stock) product.stock = { central: 0 };
+        state.stores.forEach((store) => {
+            if (!(store.id in product.stock)) {
+                product.stock[store.id] = 0;
+                changed = true;
+            }
+        });
+    });
+    return changed;
+}
+
+async function openSharedWorkspace(session) {
+    const { data: membership, error: membershipError } = await supabaseClient
+        .from('stockroom_members')
+        .select('user_id')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+    if (membershipError) throw membershipError;
+    if (!membership) {
+        throw new Error('Esta conta ainda não tem permissão. Peça ao administrador para autorizar seu e-mail.');
+    }
+
+    const { data: existingState, error: readError } = await supabaseClient
+        .from('stockroom_state')
+        .select('id')
+        .eq('id', 'main')
+        .maybeSingle();
+    if (readError) throw readError;
+    if (!existingState && !window.confirm(
+        'Este projeto compartilhado ainda não tem dados. Deseja inicializá-lo com os itens e saldos que estão carregados neste navegador? Os usuários autorizados poderão ver esses dados.'
+    )) {
+        showAuthGate('O banco compartilhado ainda não foi inicializado. Entre novamente quando quiser escolher os dados iniciais.');
+        return;
+    }
+
+    const { data, error } = await supabaseClient.rpc('initialize_stockroom_state', {
+        p_initial_state: state
+    });
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row || !row.app_state || !Number.isFinite(Number(row.revision))) {
+        throw new Error('O banco não retornou o estado do estoque.');
+    }
+
+    state = row.app_state;
+    sharedRevision = Number(row.revision);
+    lastRemoteState = copyState(state);
+    sharedReady = true;
+    saveBlocked = false;
+    saveQueue = Promise.resolve();
+
+    if (mergeCodeCatalog()) {
+        await persist();
+    }
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    render();
+    showSharedWorkspace(session.user?.email);
+
+    if (syncTimer) window.clearInterval(syncTimer);
+    syncTimer = window.setInterval(refreshSharedState, 12000);
+}
+
+async function refreshSharedState() {
+    if (!sharedReady || syncInProgress || saveBlocked) return;
+    const { data, error } = await supabaseClient
+        .from('stockroom_state')
+        .select('state, revision')
+        .eq('id', 'main')
+        .single();
+    if (error) {
+        console.warn('Não foi possível atualizar o estoque compartilhado:', error.message);
+        return;
+    }
+    if (Number(data.revision) <= sharedRevision) return;
+
+    state = data.state;
+    sharedRevision = Number(data.revision);
+    lastRemoteState = copyState(state);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    render();
+}
+
+function showLocalWorkspace() {
+    document.getElementById('auth-gate').hidden = true;
+    document.getElementById('app-shell').hidden = false;
+    document.getElementById('signout-button').hidden = true;
+    document.querySelector('.reset-link').hidden = false;
+    document.getElementById('connection-pill').innerHTML = '<span></span> MODO LOCAL';
+    document.getElementById('data-mode-banner').innerHTML =
+        '<span>ⓘ</span><div><strong>Modo local:</strong> as alterações são salvas apenas neste navegador. Configure o Supabase para compartilhar o estoque com a equipe.</div>';
+    document.getElementById('storage-note').innerHTML =
+        '<span class="note-icon">i</span><div><strong>Modo de armazenamento local</strong><p>Este navegador ainda não está conectado ao estoque compartilhado.</p></div>';
+    const profile = document.querySelector('.profile > span:nth-child(2)');
+    profile.innerHTML = '<strong>Dados locais</strong><small>Somente neste navegador</small>';
+    document.querySelector('.avatar').textContent = 'LO';
+    document.body.classList.remove('shared-mode');
+    render();
+}
+
+async function initializeApp() {
+    const config = window.SUPABASE_CONFIG || {};
+    const url = String(config.url || '').trim();
+    const anonKey = String(config.anonKey || '').trim();
+    if (!url || !anonKey) {
+        showLocalWorkspace();
+        return;
+    }
+    if (!window.supabase?.createClient) {
+        showAuthGate('Não foi possível carregar o cliente Supabase. Verifique a conexão com a internet e recarregue a página.');
+        return;
+    }
+
+    showAuthGate('Conectando ao banco compartilhado…');
+    supabaseClient = window.supabase.createClient(url, anonKey);
+    supabaseClient.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_OUT') {
+            sharedReady = false;
+            if (syncTimer) window.clearInterval(syncTimer);
+            showAuthGate('Você saiu do estoque compartilhado.');
+        }
+    });
+
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    if (!data.session) {
+        showAuthGate('');
+        return;
+    }
+    await openSharedWorkspace(data.session);
+}
+
+async function signIn(form) {
+    const button = form.querySelector('button[type="submit"]');
+    const message = document.getElementById('auth-message');
+    const values = new FormData(form);
+    button.disabled = true;
+    button.textContent = 'Conectando…';
+    message.textContent = '';
+    try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+            email: String(values.get('email') || '').trim(),
+            password: String(values.get('password') || '')
+        });
+        if (error) throw error;
+        await openSharedWorkspace(data.session);
+    } catch (error) {
+        console.error('Falha ao entrar no estoque compartilhado:', error);
+        message.textContent = `Não foi possível entrar: ${error.message}`;
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Entrar';
+    }
+}
+
+async function signOut() {
+    if (!supabaseClient) return;
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) showToast(`Não foi possível sair: ${error.message}`, 'error');
+}
+
+function recordMovement({ type, productId, quantity, from, to, note, transferId }) {
+    state.movements.unshift({
+        id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: new Date().toISOString(),
+        type,
+        productId,
+        quantity,
+        from,
+        to,
+        note,
+        transferId: transferId || null
+    });
+}
+
+function showToast(message, type = 'success') {
+    const root = document.getElementById('toast-root');
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.textContent = message;
+    root.appendChild(toast);
+    window.setTimeout(() => toast.remove(), 3400);
+}
+
+function setView(view) {
+    if (!VIEW_LABELS[view]) return;
+    currentView = view;
+    searchTerm = '';
+    document.getElementById('global-search').value = '';
+    render();
+}
+
+function render() {
+    document.querySelectorAll('[data-view]').forEach((link) => {
+        link.classList.toggle('active', link.dataset.view === currentView ||
+            (currentView === 'store-detail' && link.dataset.view === 'stores'));
+    });
+    document.getElementById('breadcrumb-current').textContent = currentView === 'store-detail'
+        ? (storeById(selectedStoreId)?.name || 'Estoque da loja')
+        : VIEW_LABELS[currentView];
+    document.getElementById('pending-count').textContent = state.transfers
+        .filter((transfer) => ['draft', 'separating', 'shipped'].includes(transfer.status)).length;
+    renderView();
+}
+
+function renderView() {
+    const view = document.getElementById('view');
+    const renderers = {
+        dashboard: renderDashboard,
+        inventory: renderInventory,
+        stores: renderStores,
+        'store-detail': renderStoreDetail,
+        transfers: renderTransfers,
+        movements: renderMovements,
+        reports: renderReports
+    };
+    view.innerHTML = renderers[currentView]();
+}
+
+function pageHeading(eyebrow, title, description, action = '') {
+    return `<div class="page-heading"><div><div class="eyebrow">${escapeHTML(eyebrow)}</div><h1>${escapeHTML(title)}</h1><p>${escapeHTML(description)}</p></div>${action}</div>`;
+}
+
+function renderDashboard() {
+    const totalCentral = sumLocationStock('central');
+    const totalStores = state.stores.reduce((sum, store) => sum + sumLocationStock(store.id), 0);
+    const lowProducts = state.products.flatMap((product) => [
+        { product, location: 'central' },
+        ...state.stores.map((store) => ({ product, location: store.id }))
+    ]).filter(({ product, location }) => isLowStock(product, location));
+    const pending = state.transfers.filter((transfer) => ['draft', 'separating', 'shipped'].includes(transfer.status));
+    const recent = state.movements.slice(0, 5);
+    const attention = lowProducts.slice(0, 5);
+    const maxBar = Math.max(1, ...state.products.map((product) => Number(product.stock.central || 0)));
+    const todayLabel = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })
+        .format(new Date()).toLocaleUpperCase('pt-BR');
+    return `
+        ${pageHeading(todayLabel, 'Bom dia, equipe 👋', 'Acompanhe o estoque central e a distribuição das suas lojas.', '<button class="button button-primary" data-action="open-transfer"><span>＋</span> Nova transferência</button>')}
+        <div class="summary-grid">
+            <article class="summary-card"><div class="summary-top"><span>Unidades no central</span><span class="summary-icon icon-blue">▤</span></div><strong>${formatNumber(totalCentral)}</strong><small><span class="positive">●</span> Saldo atual em ${state.products.length} produtos</small></article>
+            <article class="summary-card"><div class="summary-top"><span>Unidades nas lojas</span><span class="summary-icon icon-violet">⌂</span></div><strong>${formatNumber(totalStores)}</strong><small>Distribuídas em <b>${state.stores.length} lojas</b></small></article>
+            <article class="summary-card"><div class="summary-top"><span>Alertas de estoque baixo</span><span class="summary-icon icon-amber">⌁</span></div><strong>${formatNumber(lowProducts.length)} <span class="metric-unit">alertas</span></strong><small>${lowProducts.length ? '<span class="warning-dot">●</span> Produtos no mínimo ou abaixo' : 'Tudo dentro do nível mínimo'}</small></article>
+            <article class="summary-card"><div class="summary-top"><span>Transferências pendentes</span><span class="summary-icon icon-green">⇄</span></div><strong>${formatNumber(pending.length)}</strong><small>Rascunhos, separação e envio</small></article>
+        </div>
+
+        <div class="dashboard-grid">
+            <section class="panel stock-panel">
+                <div class="panel-heading"><div><h2>Estoque central</h2><p>Visão rápida dos produtos disponíveis</p></div><button class="text-link" data-view="inventory">Ver estoque <span>→</span></button></div>
+                <div class="stock-bars">
+                    ${state.products.slice(0, 7).map((product) => {
+                        const quantity = Number(product.stock.central || 0);
+                        const percent = Math.max(3, Math.round(quantity / maxBar * 100));
+                        const low = isLowStock(product, 'central');
+                        return `<div class="stock-bar-row"><span class="stock-product-name">${escapeHTML(product.name)}</span><div class="bar-track"><span class="${low ? 'bar-fill bar-low' : 'bar-fill'}" style="width:${percent}%"></span></div><strong>${formatNumber(quantity)}</strong></div>`;
+                    }).join('')}
+                </div>
+                <div class="chart-footnote"><span><i class="legend-dot"></i> Saldo atual · unidades</span><span>Produtos em ordem alfabética</span></div>
+            </section>
+            <section class="panel attention-panel">
+                <div class="panel-heading"><div><h2>Precisa de atenção</h2><p>Produtos no nível mínimo ou abaixo</p></div><span class="count-badge">${lowProducts.length}</span></div>
+                ${attention.length ? `<div class="attention-list">${attention.map(({ product, location }) => `
+                    <div class="attention-item"><span class="product-mini-icon">▤</span><div class="attention-name"><strong>${escapeHTML(product.name)}</strong><small>${escapeHTML(locationName(location))} · mínimo ${formatNumber(product.minStock)}</small></div><span class="stock-warning">${formatNumber(product.stock[location])} ${escapeHTML(product.unit)}s</span></div>
+                `).join('')}</div>` : '<div class="empty-state compact"><span>✓</span><strong>Nenhum alerta de estoque</strong><p>Todos os produtos estão acima do mínimo.</p></div>'}
+                <button class="button button-soft button-full" data-view="inventory">Conferir estoque</button>
+            </section>
+        </div>
+
+        <div class="dashboard-grid lower-grid">
+            <section class="panel">
+                <div class="panel-heading"><div><h2>Transferências em andamento</h2><p>Pedidos que ainda precisam de ação</p></div><button class="text-link" data-view="transfers">Ver todas <span>→</span></button></div>
+                ${pending.length ? `<div class="transfer-preview-list">${pending.slice(0, 4).map((transfer) => transferPreview(transfer)).join('')}</div>` : '<div class="empty-state compact"><span>✓</span><strong>Nenhuma transferência pendente</strong><p>Quando houver pedidos, eles aparecem aqui.</p></div>'}
+            </section>
+            <section class="panel">
+                <div class="panel-heading"><div><h2>Atividade recente</h2><p>Últimas movimentações registradas</p></div><button class="text-link" data-view="movements">Histórico <span>→</span></button></div>
+                ${recent.length ? `<div class="activity-list">${recent.map((movement) => activityItem(movement)).join('')}</div>` : '<div class="empty-state compact"><strong>Sem movimentações ainda</strong><p>Atividades de estoque aparecerão aqui.</p></div>'}
+            </section>
+        </div>
+        <p class="demo-caption">Saldos cadastrados para este estoque · confira os itens e quantidades com a equipe.</p>`;
+}
+
+function transferPreview(transfer) {
+    const product = productById(transfer.productId);
+    const store = storeById(transfer.storeId);
+    return `<div class="transfer-preview"><span class="transfer-icon">⇄</span><div class="transfer-preview-name"><strong>${escapeHTML(product?.name || 'Produto removido')}</strong><small>${escapeHTML(store?.name || 'Loja')} · ${formatNumber(transfer.quantity)} un.</small></div><span class="status-badge status-${transfer.status}">${STATUS_LABELS[transfer.status]}</span><button class="icon-button" aria-label="Abrir transferências" data-view="transfers">→</button></div>`;
+}
+
+function activityItem(movement) {
+    const product = productById(movement.productId);
+    const icon = movement.type === 'ajuste' ? '±' : movement.type === 'separacao' ? '⇄' : '↙';
+    const title = movement.type === 'ajuste' ? 'Ajuste de estoque' : movement.type === 'separacao' ? 'Transferência atualizada' : 'Recebimento confirmado';
+    const qty = movement.quantity > 0 ? `+${formatNumber(movement.quantity)}` : formatNumber(movement.quantity);
+    return `<div class="activity-item"><span class="activity-icon activity-${escapeHTML(movement.type)}">${icon}</span><div class="activity-copy"><strong>${title}</strong><small>${escapeHTML(product?.name || 'Produto')} · ${escapeHTML(movement.note || '')}</small></div><div class="activity-meta"><b>${qty}</b><small>${formatDate(movement.createdAt, true)}</small></div></div>`;
+}
+
+function stockLocationOptions(selected) {
+    return `<option value="central" ${selected === 'central' ? 'selected' : ''}>Estoque central</option>${state.stores.map((store) => `<option value="${escapeHTML(store.id)}" ${selected === store.id ? 'selected' : ''}>${escapeHTML(store.name)}</option>`).join('')}`;
+}
+
+function stockRows(location) {
+    const products = state.products.filter((product) => matchesSearch(product.name, product.category, product.id));
+    if (!products.length) return '<tr><td class="table-empty" colspan="6">Nenhum produto encontrado.</td></tr>';
+    return products.map((product) => {
+        const quantity = Number(product.stock[location] || 0);
+        const low = isLowStock(product, location);
+        return `<tr>
+            <td><div class="table-product"><span class="product-mini-icon">▤</span><span><strong>${escapeHTML(product.name)}</strong><small>${escapeHTML(product.category)} · ${escapeHTML(product.id.toUpperCase())}</small></span></div></td>
+            <td>${escapeHTML(product.unit)}</td>
+            <td><strong class="${low ? 'quantity-low' : ''}">${formatNumber(quantity)}</strong> <span class="muted">${escapeHTML(product.unit)}${quantity === 1 ? '' : 's'}</span></td>
+            <td>${formatNumber(product.minStock)} <span class="muted">${escapeHTML(product.unit)}s</span></td>
+            <td><span class="stock-state ${low ? 'stock-state-low' : 'stock-state-ok'}"><i></i>${low ? 'Estoque baixo' : 'Em estoque'}</span></td>
+            <td class="table-actions"><button class="icon-button" title="Ajustar estoque" aria-label="Ajustar ${escapeHTML(product.name)}" data-action="open-adjustment" data-product="${escapeHTML(product.id)}" data-location="${escapeHTML(location)}">±</button></td>
+        </tr>`;
+    }).join('');
+}
+
+function renderInventory() {
+    const total = sumLocationStock(stockLocation);
+    const low = state.products.filter((product) => isLowStock(product, stockLocation)).length;
+    const locationTitle = locationName(stockLocation);
+    return `
+        ${pageHeading('INVENTÁRIO', 'Estoque', 'Consulte quantidades, níveis mínimos e faça ajustes de inventário.', '<button class="button button-primary" data-action="open-product"><span>＋</span> Novo produto</button>')}
+        <div class="inventory-summary">
+            <div class="inventory-total"><span class="summary-icon icon-blue">▤</span><div><small>Unidades nesta localização</small><strong>${formatNumber(total)}</strong></div></div>
+            <div class="inventory-total"><span class="summary-icon icon-amber">⌁</span><div><small>Produtos abaixo do mínimo</small><strong>${low}</strong></div></div>
+            <label class="location-picker"><span>Localização</span><select id="stock-location">${stockLocationOptions(stockLocation)}</select></label>
+        </div>
+        <section class="panel table-panel">
+            <div class="panel-heading table-heading"><div><h2>${escapeHTML(locationTitle)}</h2><p>${state.products.length} produtos cadastrados · quantidades ilustrativas</p></div></div>
+            <div class="table-wrap"><table class="data-table"><thead><tr><th>Produto</th><th>Unidade</th><th>Quantidade</th><th>Nível mínimo</th><th>Situação</th><th></th></tr></thead><tbody>${stockRows(stockLocation)}</tbody></table></div>
+            <div class="table-footer"><span>Exibindo ${state.products.filter((product) => matchesSearch(product.name, product.category, product.id)).length} produtos</span><span>Disponível = saldo menos transferências em separação/envio</span></div>
+        </section>`;
+}
+
+function renderStores() {
+    const stores = state.stores.filter((store) => matchesSearch(store.name, store.neighborhood));
+    return `
+        ${pageHeading('REDE DE LOJAS', 'Lojas', 'Acompanhe o saldo e as necessidades de cada ponto de venda.', '<button class="button button-primary" data-action="open-transfer"><span>＋</span> Nova transferência</button>')}
+        <div class="store-grid">${stores.map((store, index) => {
+            const units = sumLocationStock(store.id);
+            const low = state.products.filter((product) => isLowStock(product, store.id)).length;
+            const openTransfers = state.transfers.filter((transfer) => transfer.storeId === store.id && ['draft', 'separating', 'shipped'].includes(transfer.status)).length;
+            return `<article class="store-card"><div class="store-card-top"><span class="store-avatar store-color-${index % 4}">⌂</span><span class="store-online"><i></i> Ativa</span></div><h2>${escapeHTML(store.name)}</h2><p>${escapeHTML(store.neighborhood)}</p><div class="store-metrics"><div><strong>${formatNumber(units)}</strong><small>unidades em estoque</small></div><div><strong>${state.products.length}</strong><small>produtos</small></div></div><div class="store-card-footer"><span class="${low ? 'store-alert' : 'store-ok'}">${low ? `${low} itens com estoque baixo` : 'Estoque dentro do mínimo'}</span><span>${openTransfers} pendentes</span></div><button class="button button-soft button-full" data-action="open-store" data-store="${escapeHTML(store.id)}">Ver estoque da loja <span>→</span></button></article>`;
+        }).join('') || '<div class="empty-state"><strong>Nenhuma loja encontrada</strong></div>'}</div>
+        <p class="demo-caption">As quatro lojas e seus saldos são dados fictícios para demonstração.</p>`;
+}
+
+function renderStoreDetail() {
+    const store = storeById(selectedStoreId);
+    if (!store) return '<div class="empty-state"><strong>Loja não encontrada.</strong></div>';
+    const units = sumLocationStock(store.id);
+    const low = state.products.filter((product) => isLowStock(product, store.id)).length;
+    const transfers = state.transfers.filter((transfer) => transfer.storeId === store.id).length;
+    return `
+        <div class="back-row"><button class="text-link" data-view="stores">← Todas as lojas</button></div>
+        ${pageHeading('ESTOQUE POR LOJA', store.name, `${store.neighborhood} · saldos locais e reposições.`, '<button class="button button-primary" data-action="open-transfer" data-store="'+escapeHTML(store.id)+'"><span>＋</span> Transferir para esta loja</button>')}
+        <div class="summary-grid store-detail-summary">
+            <article class="summary-card"><div class="summary-top"><span>Unidades em estoque</span><span class="summary-icon icon-blue">▤</span></div><strong>${formatNumber(units)}</strong><small>Saldo local demonstrativo</small></article>
+            <article class="summary-card"><div class="summary-top"><span>Produtos abaixo do mínimo</span><span class="summary-icon icon-amber">⌁</span></div><strong>${low}</strong><small>Consulte para planejar reposições</small></article>
+            <article class="summary-card"><div class="summary-top"><span>Transferências registradas</span><span class="summary-icon icon-green">⇄</span></div><strong>${transfers}</strong><small>Em todos os status</small></article>
+        </div>
+        <section class="panel table-panel"><div class="panel-heading table-heading"><div><h2>Produtos da loja</h2><p>Saldo local comparado ao nível mínimo</p></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Produto</th><th>Unidade</th><th>Quantidade</th><th>Nível mínimo</th><th>Situação</th><th></th></tr></thead><tbody>${stockRows(store.id)}</tbody></table></div></section>`;
+}
+
+function filteredTransfers() {
+    return state.transfers.filter((transfer) => {
+        const product = productById(transfer.productId);
+        const store = storeById(transfer.storeId);
+        const statusMatches = transferStatusFilter === 'all' || transfer.status === transferStatusFilter;
+        const storeMatches = transferStoreFilter === 'all' || transfer.storeId === transferStoreFilter;
+        return statusMatches && storeMatches && matchesSearch(transfer.id, product?.name, store?.name, transfer.notes, STATUS_LABELS[transfer.status]);
+    }).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+
+function transferActions(transfer) {
+    if (transfer.status === 'draft') {
+        return `<button class="button button-small button-soft" data-action="advance-transfer" data-transfer="${escapeHTML(transfer.id)}">Iniciar separação</button><button class="icon-button danger-icon" title="Cancelar" aria-label="Cancelar ${escapeHTML(transfer.id)}" data-action="cancel-transfer" data-transfer="${escapeHTML(transfer.id)}">×</button>`;
+    }
+    if (transfer.status === 'separating') {
+        return `<button class="button button-small button-primary" data-action="advance-transfer" data-transfer="${escapeHTML(transfer.id)}">Marcar como enviada</button><button class="icon-button danger-icon" title="Cancelar" aria-label="Cancelar ${escapeHTML(transfer.id)}" data-action="cancel-transfer" data-transfer="${escapeHTML(transfer.id)}">×</button>`;
+    }
+    if (transfer.status === 'shipped') {
+        return `<button class="button button-small button-primary" data-action="open-receive" data-transfer="${escapeHTML(transfer.id)}">Confirmar recebimento</button>`;
+    }
+    return '<span class="muted">—</span>';
+}
+
+function transferRows(transfers) {
+    if (!transfers.length) return '<tr><td class="table-empty" colspan="7">Nenhuma transferência corresponde aos filtros.</td></tr>';
+    return transfers.map((transfer) => {
+        const product = productById(transfer.productId);
+        const store = storeById(transfer.storeId);
+        const discrepancy = transfer.status === 'received' && transfer.receivedQuantity !== transfer.quantity;
+        return `<tr>
+            <td><strong class="transfer-id">${escapeHTML(transfer.id)}</strong><small class="cell-subtitle">${formatDate(transfer.createdAt)}</small></td>
+            <td><div class="table-product"><span class="product-mini-icon">▤</span><span><strong>${escapeHTML(product?.name || 'Produto removido')}</strong><small>${escapeHTML(product?.category || '')}</small></span></div></td>
+            <td>${escapeHTML(store?.name || 'Loja removida')}</td>
+            <td><strong>${formatNumber(transfer.quantity)}</strong> <span class="muted">${escapeHTML(product?.unit || 'un.')}${transfer.quantity === 1 ? '' : 's'}</span>${discrepancy ? `<small class="discrepancy-note">Recebido: ${formatNumber(transfer.receivedQuantity)}</small>` : ''}</td>
+            <td><span class="status-badge status-${escapeHTML(transfer.status)}">${STATUS_LABELS[transfer.status]}</span>${discrepancy ? '<small class="discrepancy-note">Divergência registrada</small>' : ''}</td>
+            <td>${escapeHTML(transfer.notes || '—')}</td><td class="transfer-row-actions">${transferActions(transfer)}</td>
+        </tr>`;
+    }).join('');
+}
+
+function renderTransfers() {
+    const transfers = filteredTransfers();
+    return `
+        ${pageHeading('LOGÍSTICA', 'Transferências', 'Crie pedidos para as lojas e acompanhe cada etapa até a conferência.', '<button class="button button-primary" data-action="open-transfer"><span>＋</span> Nova transferência</button>')}
+        <div class="transfer-status-strip"><div><strong>${state.transfers.filter((item) => item.status === 'draft').length}</strong><span>Rascunhos</span></div><div><strong>${state.transfers.filter((item) => item.status === 'separating').length}</strong><span>Em separação</span></div><div><strong>${state.transfers.filter((item) => item.status === 'shipped').length}</strong><span>Enviadas</span></div><div><strong>${state.transfers.filter((item) => item.status === 'received').length}</strong><span>Recebidas</span></div><div><strong>${state.transfers.filter((item) => item.status === 'cancelled').length}</strong><span>Canceladas</span></div></div>
+        <section class="panel table-panel"><div class="panel-heading table-heading"><div><h2>Todos os pedidos</h2><p>${transfers.length} transferências encontradas</p></div><div class="filter-row"><label class="sr-only" for="transfer-status-filter">Filtrar por status</label><select id="transfer-status-filter"><option value="all" ${transferStatusFilter === 'all' ? 'selected' : ''}>Todos os status</option>${Object.entries(STATUS_LABELS).map(([key, label]) => `<option value="${key}" ${transferStatusFilter === key ? 'selected' : ''}>${label}</option>`).join('')}</select><label class="sr-only" for="transfer-store-filter">Filtrar por loja</label><select id="transfer-store-filter"><option value="all" ${transferStoreFilter === 'all' ? 'selected' : ''}>Todas as lojas</option>${state.stores.map((store) => `<option value="${escapeHTML(store.id)}" ${transferStoreFilter === store.id ? 'selected' : ''}>${escapeHTML(store.name)}</option>`).join('')}</select></div></div>
+        <div class="table-wrap"><table class="data-table transfer-table"><thead><tr><th>Pedido</th><th>Produto</th><th>Destino</th><th>Quantidade</th><th>Status</th><th>Observação</th><th>Ações</th></tr></thead><tbody>${transferRows(transfers)}</tbody></table></div>
+        <div class="table-footer"><span>As unidades em separação e enviadas ficam reservadas no estoque central.</span><span>Recebimentos podem registrar quantidade divergente.</span></div></section>`;
+}
+
+function renderMovements() {
+    const movements = state.movements.filter((movement) => {
+        const product = productById(movement.productId);
+        return (movementTypeFilter === 'all' || movement.type === movementTypeFilter) &&
+            matchesSearch(product?.name, movement.note, movement.from, movement.to, movement.transferId);
+    });
+    const movementLabel = { recebimento: 'Recebimento', ajuste: 'Ajuste', separacao: 'Transferência' };
+    return `
+        ${pageHeading('RASTREABILIDADE', 'Movimentações', 'Histórico de entradas, ajustes e transferências de estoque.')}
+        <section class="panel table-panel"><div class="panel-heading table-heading"><div><h2>Histórico de estoque</h2><p>${movements.length} registros · mais recentes primeiro</p></div><div class="filter-row"><label class="sr-only" for="movement-filter">Filtrar movimentações</label><select id="movement-filter"><option value="all" ${movementTypeFilter === 'all' ? 'selected' : ''}>Todos os tipos</option><option value="recebimento" ${movementTypeFilter === 'recebimento' ? 'selected' : ''}>Recebimentos</option><option value="ajuste" ${movementTypeFilter === 'ajuste' ? 'selected' : ''}>Ajustes</option><option value="separacao" ${movementTypeFilter === 'separacao' ? 'selected' : ''}>Transferências</option></select></div></div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Data e hora</th><th>Tipo</th><th>Produto</th><th>Quantidade</th><th>Origem</th><th>Destino</th><th>Detalhes</th></tr></thead><tbody>${movements.length ? movements.map((movement) => {
+            const product = productById(movement.productId);
+            const quantity = Number(movement.quantity);
+            return `<tr><td>${formatDate(movement.createdAt, true)}</td><td><span class="movement-type movement-${escapeHTML(movement.type)}">${movementLabel[movement.type] || escapeHTML(movement.type)}</span></td><td><strong>${escapeHTML(product?.name || 'Produto removido')}</strong></td><td><strong class="${quantity < 0 ? 'quantity-low' : ''}">${quantity > 0 ? '+' : ''}${formatNumber(quantity)}</strong> <span class="muted">${escapeHTML(product?.unit || 'un.')}</span></td><td>${escapeHTML(movement.from || '—')}</td><td>${escapeHTML(movement.to || '—')}</td><td>${escapeHTML(movement.note || '—')}${movement.transferId ? `<small class="cell-subtitle">${escapeHTML(movement.transferId)}</small>` : ''}</td></tr>`;
+        }).join('') : '<tr><td colspan="7" class="table-empty">Nenhuma movimentação encontrada.</td></tr>'}</tbody></table></div></section>`;
+}
+
+function renderReports() {
+    const locations = [{ id: 'central', name: 'Estoque central' }, ...state.stores.map((store) => ({ id: store.id, name: store.name }))];
+    const filtered = state.products.filter((product) => matchesSearch(product.name, product.category, product.id));
+    return `
+        ${pageHeading('ANÁLISE', 'Relatórios', 'Resumo do saldo por localização para apoiar compras e reposições.', '<button class="button button-outline" data-action="export-stock">↓ Exportar CSV</button>')}
+        <div class="report-highlight"><span class="summary-icon icon-blue">▥</span><div><small>Total de unidades cadastradas</small><strong>${formatNumber(state.products.reduce((sum, product) => sum + productTotal(product), 0))}</strong></div><p>Somatório do central e das quatro lojas · dados demonstrativos</p></div>
+        <section class="panel table-panel"><div class="panel-heading table-heading"><div><h2>Posição de estoque por produto</h2><p>Inclui saldo e nível mínimo de referência</p></div></div><div class="table-wrap"><table class="data-table report-table"><thead><tr><th>Produto</th><th>Central</th>${state.stores.map((store) => `<th>${escapeHTML(store.name)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${filtered.length ? filtered.map((product) => `<tr><td><div class="table-product"><span class="product-mini-icon">▤</span><span><strong>${escapeHTML(product.name)}</strong><small>Nível mínimo: ${formatNumber(product.minStock)} ${escapeHTML(product.unit)}s</small></span></div></td><td class="${isLowStock(product, 'central') ? 'quantity-low' : ''}">${formatNumber(product.stock.central || 0)}</td>${state.stores.map((store) => `<td>${formatNumber(product.stock[store.id] || 0)}</td>`).join('')}<td><strong>${formatNumber(productTotal(product))}</strong></td></tr>`).join('') : '<tr><td colspan="7" class="table-empty">Nenhum produto encontrado.</td></tr>'}</tbody></table></div><div class="table-footer"><span>Estoque mínimo é configurado por produto e usado como referência em todas as localizações.</span><span>Exportação em CSV compatível com planilhas.</span></div></section>
+        <section class="report-note"><span>i</span><p><strong>Sobre este relatório</strong> Os dados são armazenados localmente no navegador. Exporte o CSV para guardar uma cópia ou abrir em uma planilha.</p></section>`;
+}
+
+function openModal(title, content, wide = false) {
+    document.getElementById('modal-root').innerHTML = `<div class="modal-backdrop" data-action="backdrop-close"><section class="modal ${wide ? 'modal-wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-header"><div><div class="eyebrow">ESTOQUE & DISTRIBUIÇÃO</div><h2 id="modal-title">${escapeHTML(title)}</h2></div><button class="icon-button modal-close" data-action="close-modal" aria-label="Fechar">×</button></div>${content}</section></div>`;
+    const firstInput = document.querySelector('#modal-root input, #modal-root select');
+    if (firstInput) firstInput.focus();
+}
+
+function closeModal() {
+    document.getElementById('modal-root').innerHTML = '';
+}
+
+function openTransferModal(preselectedStore = '') {
+    const productOptions = state.products.map((product) => {
+        const available = availableQuantity(product.id);
+        return `<option value="${escapeHTML(product.id)}" ${available < 1 ? 'disabled' : ''}>${escapeHTML(product.name)} — ${formatNumber(available)} disponíveis</option>`;
+    }).join('');
+    const storeOptions = state.stores.map((store) => `<option value="${escapeHTML(store.id)}" ${preselectedStore === store.id ? 'selected' : ''}>${escapeHTML(store.name)}</option>`).join('');
+    openModal('Nova transferência', `
+        <form id="transfer-form" class="modal-form">
+            <p class="modal-intro">Escolha o produto e o destino. O pedido começa como rascunho; as unidades são reservadas ao iniciar a separação.</p>
+            <label>Loja de destino<select name="storeId" required>${storeOptions}</select></label>
+            <label>Produto<select name="productId" required>${productOptions}</select></label>
+            <div class="form-grid"><label>Quantidade<input name="quantity" type="number" min="1" step="1" required placeholder="Ex.: 12"></label><label>Observação <span class="optional">(opcional)</span><input name="notes" maxlength="120" placeholder="Ex.: reposição semanal"></label></div>
+            <div class="form-hint">O saldo disponível considera as transferências em separação e já enviadas.</div>
+            <div class="modal-actions"><button type="button" class="button button-outline" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">Criar rascunho</button></div>
+        </form>`);
+}
+
+function openProductModal() {
+    openModal('Cadastrar produto', `
+        <form id="product-form" class="modal-form">
+            <p class="modal-intro">Cadastre um produto e informe o saldo inicial no estoque central.</p>
+            <label>Nome do produto<input name="name" required maxlength="80" placeholder="Ex.: Café torrado 500 g"></label>
+            <div class="form-grid"><label>Categoria<input name="category" required maxlength="40" placeholder="Ex.: Mercearia"></label><label>Unidade<input name="unit" required maxlength="20" placeholder="Ex.: pacote"></label></div>
+            <div class="form-grid"><label>Estoque mínimo<input name="minStock" type="number" min="0" step="1" value="5" required></label><label>Saldo inicial no central<input name="quantity" type="number" min="0" step="1" value="0" required></label></div>
+            <div class="modal-actions"><button type="button" class="button button-outline" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">Cadastrar produto</button></div>
+        </form>`);
+}
+
+function openAdjustmentModal(productId, location) {
+    const product = productById(productId);
+    if (!product) return;
+    const currentQuantity = Number(product.stock[location] || 0);
+    openModal('Ajuste de estoque', `
+        <form id="adjust-form" class="modal-form">
+            <div class="adjust-product"><span class="product-mini-icon">▤</span><div><strong>${escapeHTML(product.name)}</strong><small>${escapeHTML(locationName(location))} · saldo atual: ${formatNumber(currentQuantity)} ${escapeHTML(product.unit)}s</small></div></div>
+            <input type="hidden" name="productId" value="${escapeHTML(product.id)}"><input type="hidden" name="location" value="${escapeHTML(location)}">
+            <label>Tipo de ajuste<select name="direction"><option value="in">Entrada</option><option value="out">Saída</option></select></label>
+            <div class="form-grid"><label>Quantidade<input name="quantity" type="number" min="1" step="1" required placeholder="Ex.: 5"></label><label>Motivo<input name="reason" required maxlength="120" placeholder="Ex.: contagem de inventário"></label></div>
+            <div class="form-hint">O ajuste altera apenas o saldo desta localização e fica registrado no histórico.</div>
+            <div class="modal-actions"><button type="button" class="button button-outline" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">Salvar ajuste</button></div>
+        </form>`);
+}
+
+function openReceiveModal(transfer) {
+    const product = productById(transfer.productId);
+    const store = storeById(transfer.storeId);
+    openModal('Confirmar recebimento', `
+        <form id="receive-form" class="modal-form">
+            <p class="modal-intro">Confira as unidades recebidas em <strong>${escapeHTML(store?.name || 'loja')}</strong>. Se a quantidade divergir, o registro ficará sinalizado.</p>
+            <div class="receive-summary"><span>Pedido ${escapeHTML(transfer.id)}</span><strong>${escapeHTML(product?.name || 'Produto')}</strong><small>Quantidade enviada: ${formatNumber(transfer.quantity)} ${escapeHTML(product?.unit || 'un.')}${transfer.quantity === 1 ? '' : 's'}</small></div>
+            <input type="hidden" name="transferId" value="${escapeHTML(transfer.id)}">
+            <label>Quantidade recebida<input name="receivedQuantity" type="number" min="0" step="1" max="${Math.max(0, Number(product?.stock.central || 0))}" value="${transfer.quantity}" required></label>
+            <label>Observação da conferência <span class="optional">(opcional)</span><input name="notes" maxlength="120" placeholder="Ex.: 1 unidade avariada"></label>
+            <div class="modal-actions"><button type="button" class="button button-outline" data-action="close-modal">Voltar</button><button class="button button-primary" type="submit">Confirmar recebimento</button></div>
+        </form>`);
+}
+
+async function onTransferSubmit(form) {
+    const data = new FormData(form);
+    const product = productById(data.get('productId'));
+    const quantity = Number(data.get('quantity'));
+    if (!storeById(data.get('storeId')) || !product || !Number.isInteger(quantity) || quantity < 1) {
+        showToast('Confira os dados da transferência.', 'error');
+        return;
+    }
+    if (quantity > availableQuantity(product.id)) {
+        showToast(`Saldo insuficiente. Disponível: ${availableQuantity(product.id)} ${product.unit}(s).`, 'error');
+        return;
+    }
+    const transfer = {
+        id: `TR-${state.nextTransferNumber++}`,
+        productId: product.id,
+        storeId: data.get('storeId'),
+        quantity,
+        status: 'draft',
+        createdAt: new Date().toISOString(),
+        notes: String(data.get('notes') || '').trim(),
+        receivedQuantity: null
+    };
+    state.transfers.unshift(transfer);
+    if (!await persist()) return;
+    closeModal();
+    render();
+    showToast(`${transfer.id} criada como rascunho.`);
+}
+
+async function onProductSubmit(form) {
+    const data = new FormData(form);
+    const name = String(data.get('name') || '').trim();
+    const category = String(data.get('category') || '').trim();
+    const unit = String(data.get('unit') || '').trim();
+    const minStock = Number(data.get('minStock'));
+    const quantity = Number(data.get('quantity'));
+    if (state.products.some((product) => product.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) {
+        showToast('Já existe um produto com esse nome.', 'error');
+        return;
+    }
+    if (!name || !category || !unit || !Number.isInteger(minStock) || minStock < 0 || !Number.isInteger(quantity) || quantity < 0) {
+        showToast('Confira os dados do produto.', 'error');
+        return;
+    }
+    const id = `p-${Date.now().toString(36)}`;
+    state.products.push({ id, name, category, unit, minStock, stock: { central: quantity, ...Object.fromEntries(state.stores.map((store) => [store.id, 0])) } });
+    if (quantity > 0) recordMovement({ type: 'ajuste', productId: id, quantity, from: 'Cadastro inicial', to: 'Estoque central', note: 'Saldo inicial do produto' });
+    if (!await persist()) return;
+    closeModal();
+    render();
+    showToast('Produto cadastrado no estoque central.');
+}
+
+async function onAdjustmentSubmit(form) {
+    const data = new FormData(form);
+    const product = productById(data.get('productId'));
+    const location = String(data.get('location'));
+    const quantity = Number(data.get('quantity'));
+    const reason = String(data.get('reason') || '').trim();
+    if (!product || !['central', ...state.stores.map((store) => store.id)].includes(location) || !Number.isInteger(quantity) || quantity < 1 || !reason) {
+        showToast('Confira os dados do ajuste.', 'error');
+        return;
+    }
+    const direction = data.get('direction');
+    const delta = direction === 'out' ? -quantity : quantity;
+    if (Number(product.stock[location] || 0) + delta < 0) {
+        showToast('A saída não pode ser maior que o saldo disponível.', 'error');
+        return;
+    }
+    product.stock[location] = Number(product.stock[location] || 0) + delta;
+    recordMovement({
+        type: 'ajuste',
+        productId: product.id,
+        quantity: delta,
+        from: direction === 'out' ? locationName(location) : 'Ajuste manual',
+        to: direction === 'out' ? 'Ajuste manual' : locationName(location),
+        note: reason
+    });
+    if (!await persist()) return;
+    closeModal();
+    render();
+    showToast('Ajuste de estoque registrado.');
+}
+
+async function advanceTransfer(id) {
+    const transfer = state.transfers.find((item) => item.id === id);
+    if (!transfer) return;
+    if (transfer.status === 'draft') {
+        const available = availableQuantity(transfer.productId);
+        if (transfer.quantity > available) {
+            showToast(`Estoque insuficiente para separar. Disponível: ${available}.`, 'error');
+            return;
+        }
+        transfer.status = 'separating';
+        const product = productById(transfer.productId);
+        recordMovement({ type: 'separacao', productId: transfer.productId, quantity: transfer.quantity, from: 'Estoque central', to: locationName(transfer.storeId), note: `Separação iniciada · ${transfer.id}` , transferId: transfer.id });
+        if (!await persist()) return;
+        render();
+        showToast(`${product?.name || 'Produto'} reservado para separação.`);
+        return;
+    }
+    if (transfer.status === 'separating') {
+        transfer.status = 'shipped';
+        if (!await persist()) return;
+        render();
+        showToast(`${transfer.id} marcada como enviada.`);
+    }
+}
+
+async function cancelTransfer(id) {
+    const transfer = state.transfers.find((item) => item.id === id);
+    if (!transfer || !['draft', 'separating'].includes(transfer.status)) return;
+    if (!window.confirm(`Cancelar a transferência ${transfer.id}?`)) return;
+    transfer.status = 'cancelled';
+    if (!await persist()) return;
+    render();
+    showToast(`${transfer.id} cancelada. O saldo reservado foi liberado.`);
+}
+
+async function onReceiveSubmit(form) {
+    const data = new FormData(form);
+    const transfer = state.transfers.find((item) => item.id === data.get('transferId'));
+    const product = transfer && productById(transfer.productId);
+    const receivedQuantity = Number(data.get('receivedQuantity'));
+    if (!transfer || transfer.status !== 'shipped' || !product || !Number.isInteger(receivedQuantity) || receivedQuantity < 0) {
+        showToast('Não foi possível confirmar os dados do recebimento.', 'error');
+        return;
+    }
+    const otherReservations = state.transfers
+        .filter((item) => item.productId === product.id && item.id !== transfer.id && ['separating', 'shipped'].includes(item.status))
+        .reduce((sum, item) => sum + Number(item.quantity), 0);
+    if (receivedQuantity > Math.max(0, Number(product.stock.central || 0) - otherReservations)) {
+        showToast('A quantidade recebida excede o saldo não reservado do estoque central.', 'error');
+        return;
+    }
+    product.stock.central = Number(product.stock.central || 0) - receivedQuantity;
+    product.stock[transfer.storeId] = Number(product.stock[transfer.storeId] || 0) + receivedQuantity;
+    transfer.status = 'received';
+    transfer.receivedQuantity = receivedQuantity;
+    const note = String(data.get('notes') || '').trim();
+    const discrepancy = receivedQuantity !== transfer.quantity;
+    const details = discrepancy
+        ? `Divergência: pedido ${transfer.quantity}, recebido ${receivedQuantity}${note ? ` · ${note}` : ''}`
+        : note || `Recebimento conferido · ${transfer.id}`;
+    recordMovement({
+        type: 'recebimento',
+        productId: product.id,
+        quantity: receivedQuantity,
+        from: 'Estoque central',
+        to: locationName(transfer.storeId),
+        note: details,
+        transferId: transfer.id
+    });
+    if (!await persist()) return;
+    closeModal();
+    render();
+    showToast(discrepancy ? 'Recebimento salvo com divergência sinalizada.' : 'Recebimento confirmado.');
+}
+
+function downloadCSV(filename, rows) {
+    const csv = rows.map((row) => row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    const blob = new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+}
+
+function exportStock() {
+    const locations = [{ id: 'central', name: 'Estoque central' }, ...state.stores.map((store) => ({ id: store.id, name: store.name }))];
+    const rows = [['Produto', 'Categoria', 'Unidade', 'Estoque mínimo', ...locations.map((location) => location.name), 'Total']];
+    state.products.forEach((product) => rows.push([
+        product.name, product.category, product.unit, product.minStock,
+        ...locations.map((location) => Number(product.stock[location.id] || 0)), productTotal(product)
+    ]));
+    downloadCSV('relatorio-estoque-demo.csv', rows);
+    showToast('Relatório CSV exportado.');
+}
+
+async function handleClick(event) {
+    if (syncInProgress) return;
+    const viewLink = event.target.closest('[data-view]');
+    if (viewLink) {
+        event.preventDefault();
+        setView(viewLink.dataset.view);
+        return;
+    }
+    const button = event.target.closest('[data-action]');
+    if (!button) return;
+    const { action } = button.dataset;
+    if (action === 'open-transfer') openTransferModal(button.dataset.store || '');
+    else if (action === 'open-product') openProductModal();
+    else if (action === 'open-adjustment') openAdjustmentModal(button.dataset.product, button.dataset.location);
+    else if (action === 'open-store') {
+        selectedStoreId = button.dataset.store;
+        setView('store-detail');
+    } else if (action === 'advance-transfer') await advanceTransfer(button.dataset.transfer);
+    else if (action === 'cancel-transfer') await cancelTransfer(button.dataset.transfer);
+    else if (action === 'open-receive') {
+        const transfer = state.transfers.find((item) => item.id === button.dataset.transfer);
+        if (transfer) openReceiveModal(transfer);
+    } else if (action === 'close-modal') closeModal();
+    else if (action === 'export-stock') exportStock();
+    else if (action === 'reset-demo') {
+        if (window.confirm('Restaurar os dados de exemplo? Os dados salvos neste navegador serão substituídos.')) {
+            state = createDemoState();
+            if (!await persist()) return;
+            setView('dashboard');
+            showToast('Dados demonstrativos restaurados.');
+        }
+    } else if (action === 'backdrop-close' && event.target === button) closeModal();
+}
+
+document.addEventListener('click', handleClick);
+document.addEventListener('submit', async (event) => {
+    if (event.target.id === 'auth-form') {
+        event.preventDefault();
+        if (supabaseClient) await signIn(event.target);
+        return;
+    }
+    if (syncInProgress) {
+        event.preventDefault();
+        return;
+    }
+    const handlers = {
+        'transfer-form': onTransferSubmit,
+        'product-form': onProductSubmit,
+        'adjust-form': onAdjustmentSubmit,
+        'receive-form': onReceiveSubmit
+    };
+    const handler = handlers[event.target.id];
+    if (!handler) return;
+    event.preventDefault();
+    await handler(event.target);
+});
+document.addEventListener('change', (event) => {
+    if (event.target.id === 'stock-location') {
+        stockLocation = event.target.value;
+        renderView();
+    } else if (event.target.id === 'transfer-status-filter') {
+        transferStatusFilter = event.target.value;
+        renderView();
+    } else if (event.target.id === 'transfer-store-filter') {
+        transferStoreFilter = event.target.value;
+        renderView();
+    } else if (event.target.id === 'movement-filter') {
+        movementTypeFilter = event.target.value;
+        renderView();
+    }
+});
+document.getElementById('global-search').addEventListener('input', (event) => {
+    searchTerm = event.target.value;
+    renderView();
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeModal();
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        document.getElementById('global-search').focus();
+    }
+});
+
+document.getElementById('signout-button').addEventListener('click', signOut);
+initializeApp().catch((error) => {
+    console.error('Não foi possível inicializar o estoque:', error);
+    showAuthGate(`Falha ao conectar ao Supabase: ${error.message}`);
+});
