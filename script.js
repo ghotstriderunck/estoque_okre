@@ -540,8 +540,6 @@ function renderDashboard() {
     return `
         ${pageHeading(todayLabel, 'Bom dia, equipe 👋', 'Acompanhe o estoque central e a distribuição das suas lojas.', '<button class="button button-primary" data-action="open-transfer"><span>＋</span> Nova transferência</button>')}
         <div class="summary-grid">
-            <article class="summary-card"><div class="summary-top"><span>Unidades no central</span><span class="summary-icon icon-blue">▤</span></div><strong>${formatNumber(totalCentral)}</strong><small><span class="positive">●</span> Saldo atual em ${state.products.length} produtos</small></article>
-            <article class="summary-card"><div class="summary-top"><span>Unidades nas lojas</span><span class="summary-icon icon-violet">⌂</span></div><strong>${formatNumber(totalStores)}</strong><small>Distribuídas em <b>${state.stores.length} lojas</b></small></article>
             <article class="summary-card"><div class="summary-top"><span>Alertas de estoque baixo</span><span class="summary-icon icon-amber">⌁</span></div><strong>${formatNumber(lowProducts.length)} <span class="metric-unit">alertas</span></strong><small>${lowProducts.length ? '<span class="warning-dot">●</span> Produtos no mínimo ou abaixo' : 'Tudo dentro do nível mínimo'}</small></article>
             <article class="summary-card"><div class="summary-top"><span>Transferências pendentes</span><span class="summary-icon icon-green">⇄</span></div><strong>${formatNumber(pending.length)}</strong><small>Rascunhos, separação e envio</small></article>
         </div>
