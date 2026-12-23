@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <!-- O formulário só aparece quando o Supabase está configurado e a sessão não está autenticada. -->
     <section id="auth-gate" class="auth-gate" hidden>
         <form id="auth-form" class="auth-card">
             <span class="auth-mark">O</span>
@@ -22,6 +23,7 @@
             <small>O acesso é criado pelo administrador do projeto.</small>
         </form>
     </section>
+    <!-- Estrutura fixa da aplicação; o conteúdo das telas é inserido dentro de #view pelo JavaScript. -->
     <div class="app-shell" id="app-shell">
         <aside class="sidebar" id="sidebar">
             <a class="brand" href="#" data-view="dashboard" aria-label="OKRE, início">
@@ -30,6 +32,7 @@
             </a>
 
             <div class="workspace-label">OPERAÇÃO</div>
+            <!-- Os valores de data-view identificam as telas que o script renderiza. -->
             <nav class="navigation" aria-label="Navegação principal">
                 <button class="nav-link active" data-view="dashboard"><span class="nav-icon">◫</span>Visão geral</button>
                 <button class="nav-link" data-view="inventory"><span class="nav-icon">▤</span>Estoque central</button>
@@ -68,11 +71,14 @@
                 </div>
             </header>
             <div class="demo-banner" id="data-mode-banner"><span>ⓘ</span><div><strong>Modo local:</strong> as alterações são salvas apenas neste navegador. Configure o Supabase para compartilhar o estoque com a equipe.</div></div>
+            <!-- Área dinâmica atualizada quando a navegação ou os dados mudam. -->
             <section id="view" class="view-content" aria-live="polite"></section>
         </main>
     </div>
+    <!-- Modais e notificações são criados pelo JavaScript quando necessário. -->
     <div id="modal-root"></div>
     <div id="toast-root" class="toast-root" aria-live="polite"></div>
+    <!-- A biblioteca do Supabase deve carregar antes da configuração e da aplicação. -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
     <script src="script.js"></script>

@@ -9,6 +9,7 @@ create table if not exists public.stockroom_members (
     created_at timestamptz not null default now()
 );
 
+-- Cada usuario só pode consultar o próprio vínculo; a lista é mantida pelo administrador.
 alter table public.stockroom_members enable row level security;
 revoke all on table public.stockroom_members from anon, authenticated;
 grant select on table public.stockroom_members to authenticated;
@@ -28,6 +29,7 @@ create table if not exists public.stockroom_state (
     updated_at timestamptz not null default now()
 );
 
+-- O estado do estoque é um único documento JSON, identificado pela chave fixa "main".
 alter table public.stockroom_state enable row level security;
 
 revoke all on table public.stockroom_state from anon, authenticated;
@@ -65,6 +67,7 @@ create policy "Authenticated users can initialize stockroom state"
 create or replace function public.initialize_stockroom_state(p_initial_state jsonb)
 returns table(app_state jsonb, revision bigint)
 language plpgsql
+-- Executa com os privilégios do usuário autenticado e respeita as políticas RLS da tabela.
 security invoker
 set search_path = ''
 as $$
@@ -98,6 +101,7 @@ create or replace function public.save_stockroom_state(
 )
 returns bigint
 language plpgsql
+-- A função precisa atualizar a tabela sem conceder UPDATE direto aos clientes.
 security definer
 set search_path = ''
 as $$
@@ -125,6 +129,7 @@ begin
     returning revision into saved_revision;
 
     if saved_revision is null then
+        -- Revisão divergente indica que outra sessão salvou primeiro; o cliente deve recarregar.
         raise exception 'Stockroom state changed in another session. Reload before saving.'
             using errcode = '40001';
     end if;

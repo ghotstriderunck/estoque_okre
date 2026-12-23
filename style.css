@@ -1,4 +1,5 @@
 :root {
+    /* Tokens de cor e superfície compartilhados por todos os componentes. */
     font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     color: #f5630f;
     background: #f5f7fb;
@@ -23,6 +24,7 @@ button { cursor: pointer; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #aebeff; outline-offset: 2px; }
 .app-shell { min-height: 100vh; }
 
+/* Navegação lateral fixa e identidade visual da operação. */
 .sidebar {
     background: var(--navy);
     color: #eef2fa;
@@ -64,6 +66,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .profile small { color: #93a0b6; font-size: 9px; margin-top: 3px; }
 .profile-more { color: #8795aa; font-size: 12px; letter-spacing: 1px; margin-left: auto; }
 
+/* Cabeçalho, busca, indicadores de conexão e área de conteúdo. */
 .main-area { margin-left: 246px; min-height: 100vh; }
 .topbar { align-items: center; background: #fff; border-bottom: 1px solid var(--line); display: flex; height: 69px; justify-content: space-between; padding: 0 36px; }
 .breadcrumb { align-items: center; color: #8d98a9; display: flex; font-size: 12px; gap: 11px; }
@@ -100,6 +103,7 @@ h1, h2, p { margin-top: 0; }
 .button-small { font-size: 10px; min-height: 29px; padding: 0 9px; }
 .button-full { justify-content: center; width: 100%; }
 
+/* Cartões de resumo e componentes usados no painel inicial. */
 .summary-grid { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 17px; }
 .summary-card { background: var(--surface); border: 1px solid #ebeff4; border-radius: 9px; min-height: 127px; padding: 16px 16px 14px; }
 .summary-top { align-items: center; color: #7c8798; display: flex; font-size: 10px; justify-content: space-between; }
@@ -184,6 +188,7 @@ h1, h2, p { margin-top: 0; }
 .empty-state.compact { min-height: 130px; }
 .demo-caption { color: #a7afbc; font-size: 9px; margin: 10px 0 0; text-align: right; }
 
+/* Seletores de localização, tabelas de estoque e estados de baixo estoque. */
 .inventory-summary { align-items: center; background: #fff; border: 1px solid #ebeff4; border-radius: 9px; display: flex; gap: 26px; margin-bottom: 16px; padding: 13px 16px; }
 .inventory-total { align-items: center; display: flex; gap: 10px; }
 .inventory-total small, .inventory-total strong { display: block; }
@@ -239,6 +244,7 @@ h1, h2, p { margin-top: 0; }
 .store-detail-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .store-detail-summary .summary-card { min-height: 110px; }
 
+/* Indicadores e tabelas de transferências, movimentações e relatórios. */
 .transfer-status-strip { background: #fff; border: 1px solid #ebeff4; border-radius: 8px; display: grid; grid-template-columns: repeat(5, 1fr); margin-bottom: 15px; padding: 13px 0; }
 .transfer-status-strip > div { align-items: center; border-right: 1px solid #edf0f4; display: flex; flex-direction: column; gap: 4px; }
 .transfer-status-strip > div:last-child { border: 0; }
@@ -268,6 +274,7 @@ h1, h2, p { margin-top: 0; }
 .report-note p { line-height: 1.5; margin: 0; }
 .report-note strong { color: #53668e; margin-right: 4px; }
 
+/* Camada modal, campos de formulário e notificações temporárias. */
 .modal-backdrop { align-items: center; background: rgba(15, 23, 42, .48); display: flex; inset: 0; justify-content: center; padding: 18px; position: fixed; z-index: 20; }
 .modal { animation: modal-in .16s ease-out; background: #fff; border-radius: 12px; box-shadow: 0 24px 80px rgba(15, 23, 42, .24); max-height: calc(100vh - 36px); max-width: 510px; overflow-y: auto; padding: 20px; width: 100%; }
 .modal-wide { max-width: 620px; }
@@ -298,6 +305,7 @@ h1, h2, p { margin-top: 0; }
 .toast-error { background: #a74440; }
 .sr-only { clip: rect(0, 0, 0, 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
 
+/* Ajustes progressivos para telas grandes, tablets e celulares. */
 @media (min-width: 1500px) {
     .view-content { margin-left: auto; margin-right: auto; padding: 0 36px; }
 }
@@ -389,6 +397,7 @@ h1, h2, p { margin-top: 0; }
     .toast { max-width: 100%; }
 }
 
+/* Componentes exclusivos do acesso autenticado e da indicação de modo compartilhado. */
 [hidden] { display: none !important; }
 .auth-gate { align-items: center; background: #f5f7fb; display: flex; justify-content: center; min-height: 100vh; padding: 20px; }
 .auth-card { background: #fff; border: 1px solid #e9edf3; border-radius: 14px; box-shadow: 0 18px 50px rgba(27, 39, 57, .09); display: grid; gap: 13px; max-width: 390px; padding: 28px; width: 100%; }

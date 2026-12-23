@@ -22,6 +22,7 @@ const VIEW_LABELS = {
     reports: 'Relatórios'
 };
 
+// Dados demonstrativos usados no modo local e como opção de carga inicial do banco compartilhado.
 function createDemoState() {
     const products = [
         { id: 'p-cafe', name: 'Café torrado 500 g', category: 'Mercearia', unit: 'pacote', minStock: 1, stock: { central: 9, centro: 2, norte: 3, sul: 4, leste: 4 } },
@@ -93,6 +94,7 @@ function createDemoState() {
     };
 }
 
+// Recupera o estado deste navegador e completa produtos/lojas adicionados em versões posteriores.
 function loadState() {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) return createDemoState();
@@ -142,6 +144,7 @@ let saveBlocked = false;
 let syncInProgress = false;
 let syncTimer = null;
 
+// Funções auxiliares usadas pelos renderizadores e pelas validações de estoque.
 const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[character]));
@@ -173,6 +176,7 @@ function copyState(value) {
     return JSON.parse(JSON.stringify(value));
 }
 
+// No modo compartilhado, enfileira gravações e usa a revisão esperada para evitar sobrescrever outra sessão.
 async function persist() {
     if (!sharedReady) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -252,6 +256,7 @@ function showAuthGate(message = '') {
     document.body.classList.remove('shared-mode');
 }
 
+// Atualiza os elementos fixos da interface depois que a sessão compartilhada foi carregada.
 function showSharedWorkspace(email) {
     document.getElementById('auth-gate').hidden = true;
     document.getElementById('app-shell').hidden = false;
@@ -269,6 +274,7 @@ function showSharedWorkspace(email) {
     document.querySelector('.avatar').textContent = (email || 'U').trim().charAt(0).toUpperCase();
 }
 
+// Mantém a lista de lojas e incorpora produtos novos sem substituir os saldos já salvos.
 function mergeCodeCatalog() {
     let changed = false;
     const seed = createDemoState();
@@ -301,6 +307,7 @@ function mergeCodeCatalog() {
     return changed;
 }
 
+// Confere a permissão, carrega/inicializa o estado remoto e só então abre a área compartilhada.
 async function openSharedWorkspace(session) {
     const { data: membership, error: membershipError } = await supabaseClient
         .from('stockroom_members')
@@ -353,6 +360,7 @@ async function openSharedWorkspace(session) {
     syncTimer = window.setInterval(refreshSharedState, 12000);
 }
 
+// Consulta periodicamente a revisão remota e atualiza a tela quando outra sessão salvou mudanças.
 async function refreshSharedState() {
     if (!sharedReady || syncInProgress || saveBlocked) return;
     const { data, error } = await supabaseClient
@@ -390,6 +398,7 @@ function showLocalWorkspace() {
     render();
 }
 
+// Sem credenciais do Supabase, inicia o armazenamento local; com credenciais, exige autenticação.
 async function initializeApp() {
     const config = window.SUPABASE_CONFIG || {};
     const url = String(config.url || '').trim();
@@ -482,6 +491,7 @@ function setView(view) {
     render();
 }
 
+// Atualiza navegação, breadcrumb, contador e conteúdo da tela ativa.
 function render() {
     document.querySelectorAll('[data-view]').forEach((link) => {
         link.classList.toggle('active', link.dataset.view === currentView ||
@@ -509,6 +519,7 @@ function renderView() {
     view.innerHTML = renderers[currentView]();
 }
 
+// As funções render* abaixo montam cada tela a partir do estado atual.
 function pageHeading(eyebrow, title, description, action = '') {
     return `<div class="page-heading"><div><div class="eyebrow">${escapeHTML(eyebrow)}</div><h1>${escapeHTML(title)}</h1><p>${escapeHTML(description)}</p></div>${action}</div>`;
 }
@@ -826,6 +837,7 @@ async function onTransferSubmit(form) {
     showToast(`${transfer.id} criada como rascunho.`);
 }
 
+// Valida campos do produto, impede nomes duplicados e registra o saldo inicial no estoque central.
 async function onProductSubmit(form) {
     const data = new FormData(form);
     const name = String(data.get('name') || '').trim();
@@ -906,6 +918,7 @@ async function advanceTransfer(id) {
     }
 }
 
+// Só permite cancelar pedidos ainda não enviados; pedidos em separação deixam de reservar saldo.
 async function cancelTransfer(id) {
     const transfer = state.transfers.find((item) => item.id === id);
     if (!transfer || !['draft', 'separating'].includes(transfer.status)) return;
@@ -956,6 +969,7 @@ async function onReceiveSubmit(form) {
     showToast(discrepancy ? 'Recebimento salvo com divergência sinalizada.' : 'Recebimento confirmado.');
 }
 
+// Gera CSV separado por ponto e vírgula, com BOM para abrir corretamente em planilhas comuns.
 function downloadCSV(filename, rows) {
     const csv = rows.map((row) => row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
     const blob = new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' });
@@ -980,6 +994,7 @@ function exportStock() {
     showToast('Relatório CSV exportado.');
 }
 
+// A delegação de eventos permite tratar também os botões criados dinamicamente pelos renderizadores.
 async function handleClick(event) {
     if (syncInProgress) return;
     const viewLink = event.target.closest('[data-view]');
@@ -1015,6 +1030,7 @@ async function handleClick(event) {
 }
 
 document.addEventListener('click', handleClick);
+// Cada formulário dinâmico é encaminhado para seu manipulador específico.
 document.addEventListener('submit', async (event) => {
     if (event.target.id === 'auth-form') {
         event.preventDefault();
