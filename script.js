@@ -735,10 +735,10 @@ function renderReports() {
     const locations = [{ id: 'central', name: 'Estoque central' }, ...state.stores.map((store) => ({ id: store.id, name: store.name }))];
     const filtered = state.products.filter((product) => matchesSearch(product.name, product.category, product.id));
     return `
-        ${pageHeading('ANÁLISE', 'Relatórios', 'Resumo do saldo por localização para apoiar compras e reposições.', '<button class="button button-outline" data-action="export-stock">↓ Exportar CSV</button>')}
+        ${pageHeading('ANÁLISE', 'Relatórios', 'Resumo do saldo por localização para apoiar compras e reposições.', '<div class="report-actions"><button class="button button-outline" data-action="export-stock">↓ Exportar saldo atual</button><button class="button button-primary" data-action="open-movement-export">↓ Movimentações por período</button></div>')}
         <div class="report-highlight"><span class="summary-icon icon-blue">▥</span><div><small>Total de unidades cadastradas</small><strong>${formatNumber(state.products.reduce((sum, product) => sum + productTotal(product), 0))}</strong></div><p>Somatório do central e das quatro lojas · dados demonstrativos</p></div>
         <section class="panel table-panel"><div class="panel-heading table-heading"><div><h2>Posição de estoque por produto</h2><p>Inclui saldo e nível mínimo de referência</p></div></div><div class="table-wrap"><table class="data-table report-table"><thead><tr><th>Produto</th><th>Central</th>${state.stores.map((store) => `<th>${escapeHTML(store.name)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${filtered.length ? filtered.map((product) => `<tr><td><div class="table-product"><span class="product-mini-icon">▤</span><span><strong>${escapeHTML(product.name)}</strong><small>Nível mínimo: ${formatNumber(product.minStock)} ${escapeHTML(product.unit)}s</small></span></div></td><td class="${isLowStock(product, 'central') ? 'quantity-low' : ''}">${formatNumber(product.stock.central || 0)}</td>${state.stores.map((store) => `<td>${formatNumber(product.stock[store.id] || 0)}</td>`).join('')}<td><strong>${formatNumber(productTotal(product))}</strong></td></tr>`).join('') : '<tr><td colspan="7" class="table-empty">Nenhum produto encontrado.</td></tr>'}</tbody></table></div><div class="table-footer"><span>Estoque mínimo é configurado por produto e usado como referência em todas as localizações.</span><span>Exportação em CSV compatível com planilhas.</span></div></section>
-        <section class="report-note"><span>i</span><p><strong>Sobre este relatório</strong> Os dados são armazenados localmente no navegador. Exporte o CSV para guardar uma cópia ou abrir em uma planilha.</p></section>`;
+        <section class="report-note"><span>i</span><p><strong>Sobre este relatório</strong> A posição de estoque mostra os saldos atuais. Exporte o histórico de movimentações escolhendo um período.</p></section>`;
 }
 
 function openModal(title, content, wide = false) {
@@ -749,6 +749,19 @@ function openModal(title, content, wide = false) {
 
 function closeModal() {
     document.getElementById('modal-root').innerHTML = '';
+}
+
+// Pede um intervalo de datas antes de gerar o CSV do histórico.
+function openMovementExportModal() {
+    openModal('Exportar movimentações', `
+        <form id="movement-export-form" class="modal-form">
+            <p class="modal-intro">Escolha as datas inicial e final. O período inclui todos os registros desses dias.</p>
+            <div class="form-grid">
+                <label>Data inicial<input name="startDate" type="date" required></label>
+                <label>Data final<input name="endDate" type="date" required></label>
+            </div>
+            <div class="modal-actions"><button type="button" class="button button-outline" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">Exportar CSV</button></div>
+        </form>`);
 }
 
 function openTransferModal(preselectedStore = '') {
@@ -971,7 +984,11 @@ async function onReceiveSubmit(form) {
 
 // Gera CSV separado por ponto e vírgula, com BOM para abrir corretamente em planilhas comuns.
 function downloadCSV(filename, rows) {
-    const csv = rows.map((row) => row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    const csv = rows.map((row) => row.map((value) => {
+        const text = String(value ?? '');
+        const safeText = typeof value === 'string' && /^\s*[=+\-@]/.test(text) ? `'${text}` : text;
+        return `"${safeText.replace(/"/g, '""')}"`;
+    }).join(';')).join('\r\n');
     const blob = new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' });
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
@@ -992,6 +1009,48 @@ function exportStock() {
     ]));
     downloadCSV('relatorio-estoque-demo.csv', rows);
     showToast('Relatório CSV exportado.');
+}
+
+// Filtra pelo calendário local e inclui o dia final inteiro no período selecionado.
+function exportMovementsForPeriod(form) {
+    const values = new FormData(form);
+    const startValue = String(values.get('startDate') || '');
+    const endValue = String(values.get('endDate') || '');
+    const start = new Date(`${startValue}T00:00:00`);
+    const end = new Date(`${endValue}T23:59:59.999`);
+    if (!startValue || !endValue || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
+        showToast('Informe um período válido, com a data inicial antes da data final.', 'error');
+        return;
+    }
+
+    const movements = state.movements
+        .filter((movement) => {
+            const createdAt = new Date(movement.createdAt).getTime();
+            return Number.isFinite(createdAt) && createdAt >= start.getTime() && createdAt <= end.getTime();
+        })
+        .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+    const movementLabels = { recebimento: 'Recebimento', ajuste: 'Ajuste', separacao: 'Transferência' };
+    const rows = [['Data e hora', 'Tipo', 'Produto', 'Quantidade', 'Unidade', 'Origem', 'Destino', 'Detalhes', 'Transferência']];
+    movements.forEach((movement) => {
+        const product = productById(movement.productId);
+        rows.push([
+            new Date(movement.createdAt).toLocaleString('pt-BR'),
+            movementLabels[movement.type] || movement.type,
+            product?.name || 'Produto removido',
+            Number(movement.quantity),
+            product?.unit || '',
+            movement.from || '',
+            movement.to || '',
+            movement.note || '',
+            movement.transferId || ''
+        ]);
+    });
+
+    downloadCSV(`movimentacoes_${startValue}_a_${endValue}.csv`, rows);
+    closeModal();
+    showToast(movements.length
+        ? `${movements.length} movimentações exportadas.`
+        : 'Nenhuma movimentação nesse período; o CSV contém apenas os cabeçalhos.');
 }
 
 // A delegação de eventos permite tratar também os botões criados dinamicamente pelos renderizadores.
@@ -1019,6 +1078,7 @@ async function handleClick(event) {
         if (transfer) openReceiveModal(transfer);
     } else if (action === 'close-modal') closeModal();
     else if (action === 'export-stock') exportStock();
+    else if (action === 'open-movement-export') openMovementExportModal();
     else if (action === 'reset-demo') {
         if (window.confirm('Restaurar os dados de exemplo? Os dados salvos neste navegador serão substituídos.')) {
             state = createDemoState();
@@ -1045,7 +1105,8 @@ document.addEventListener('submit', async (event) => {
         'transfer-form': onTransferSubmit,
         'product-form': onProductSubmit,
         'adjust-form': onAdjustmentSubmit,
-        'receive-form': onReceiveSubmit
+        'receive-form': onReceiveSubmit,
+        'movement-export-form': exportMovementsForPeriod
     };
     const handler = handlers[event.target.id];
     if (!handler) return;

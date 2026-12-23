@@ -268,6 +268,7 @@ h1, h2, p { margin-top: 0; }
 .report-highlight small { color: #8995a7; font-size: 9px; }
 .report-highlight strong { color: #273346; font: 700 19px Manrope, sans-serif; margin-top: 3px; }
 .report-highlight p { color: #9aa4b2; font-size: 9px; margin: 0 0 0 auto; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .report-table { min-width: 950px; }
 .report-note { align-items: flex-start; background: #f0f4ff; border-radius: 7px; color: #7080a2; display: flex; font-size: 9px; gap: 9px; margin-top: 14px; padding: 12px 14px; }
 .report-note > span { align-items: center; border: 1px solid #9aabd4; border-radius: 50%; display: inline-flex; flex: 0 0 16px; font-size: 9px; height: 16px; justify-content: center; }
@@ -357,6 +358,7 @@ h1, h2, p { margin-top: 0; }
     .page-heading h1 { font-size: 23px; }
     .page-heading p { font-size: 10px; line-height: 1.45; }
     .page-heading > .button { width: 100%; }
+    .page-heading > .report-actions { align-self: stretch; }
     .summary-grid { gap: 8px; }
     .summary-card { min-height: 116px; padding: 12px 10px; }
     .summary-top { align-items: flex-start; font-size: 9px; gap: 5px; }
