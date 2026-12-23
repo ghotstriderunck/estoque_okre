@@ -40,6 +40,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .brand { align-items: center; color: inherit; display: flex; gap: 11px; margin: 0 7px 40px; text-decoration: none; }
 .brand-mark { align-items: center; background: #f5630f; border-radius: 12px; color: #fff; display: inline-flex; flex: 0 0 39px; font: 800 22px Manrope, sans-serif; height: 39px; justify-content: center; letter-spacing: -2px; }
+.brand-mark img, .auth-mark img { border-radius: inherit; display: block; height: 100%; object-fit: cover; width: 100%; }
 .brand-copy { display: flex; flex-direction: column; gap: 2px; }
 .brand-copy strong { font: 800 19px Manrope, sans-serif; letter-spacing: -.8px; }
 .brand-copy small { color: #94a1ba; font-size: 8px; font-weight: 700; letter-spacing: 1.15px; }
