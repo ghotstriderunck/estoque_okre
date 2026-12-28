@@ -3,6 +3,6 @@
 // Nunca coloque a chave service_role neste arquivo.
 // Deixe os campos vazios para usar somente o armazenamento local do navegador.
 window.SUPABASE_CONFIG = {
-    url: '',
+    url: 'https://tnnnvswydhegkkuagcna.supabase.co',
     anonKey: ''
 };
