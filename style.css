@@ -260,6 +260,8 @@ h1, h2, p { margin-top: 0; }
 .discrepancy-note { color: #bd7815; display: block; font-size: 8px; margin-top: 4px; }
 .transfer-row-actions { white-space: nowrap; }
 .transfer-row-actions .button { margin-right: 5px; }
+.transfer-row-actions .danger-button { color: #bc5650; }
+.danger-button:disabled { cursor: not-allowed; opacity: .55; }
 .danger-icon { color: #c2615a; }
 
 .movement-type { border-radius: 4px; display: inline-block; font-size: 8px; padding: 5px 7px; white-space: nowrap; }
