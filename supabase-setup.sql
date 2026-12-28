@@ -98,6 +98,66 @@ create policy "Requesters and admins can read stock requests"
         )
     );
 
+create table if not exists public.stockroom_counts (
+    id uuid primary key default gen_random_uuid(),
+    requester_id uuid not null references auth.users(id) on delete cascade,
+    requester_email text not null,
+    store_id text not null check (store_id in ('centro', 'norte', 'sul', 'leste')),
+    items jsonb not null check (jsonb_typeof(items) = 'array'),
+    status text not null default 'pending',
+    created_at timestamptz not null default now(),
+    reviewed_at timestamptz,
+    reviewed_by uuid references auth.users(id) on delete set null
+);
+
+alter table public.stockroom_counts
+    add column if not exists status text not null default 'pending',
+    add column if not exists reviewed_at timestamptz,
+    add column if not exists reviewed_by uuid references auth.users(id) on delete set null;
+
+do $$
+begin
+    if not exists (
+        select 1
+        from pg_constraint
+        where conname = 'stockroom_counts_status_check'
+          and conrelid = 'public.stockroom_counts'::regclass
+    ) then
+        alter table public.stockroom_counts
+            add constraint stockroom_counts_status_check
+            check (status in ('pending', 'applied', 'rejected'));
+    end if;
+end;
+$$;
+
+create index if not exists stockroom_counts_store_created_idx
+    on public.stockroom_counts (store_id, created_at desc);
+create index if not exists stockroom_counts_requester_created_idx
+    on public.stockroom_counts (requester_id, created_at desc);
+
+alter table public.stockroom_counts enable row level security;
+revoke all on table public.stockroom_counts from anon, authenticated;
+grant select on table public.stockroom_counts to authenticated;
+
+drop policy if exists "Requesters and admins can read stock counts"
+    on public.stockroom_counts;
+create policy "Requesters and admins can read stock counts"
+    on public.stockroom_counts
+    for select
+    to authenticated
+    using (
+        exists (
+            select 1
+            from public.stockroom_members as m
+            where m.user_id = (select auth.uid())
+              and (
+                  m.role = 'admin'
+                  or (m.role = 'requester' and m.store_id = stockroom_counts.store_id
+                      and stockroom_counts.requester_id = (select auth.uid()))
+              )
+        )
+    );
+
 create table if not exists public.stockroom_state (
     id text primary key check (id = 'main'),
     state jsonb not null check (jsonb_typeof(state) = 'object'),
@@ -344,6 +404,260 @@ begin
 end;
 $$;
 
+create or replace function public.create_stockroom_count_report(
+    p_items jsonb
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    requester_store text;
+    current_state jsonb;
+    product_count integer;
+    count_report_id uuid;
+begin
+    select m.store_id
+    into requester_store
+    from public.stockroom_members as m
+    where m.user_id = auth.uid()
+      and m.role = 'requester';
+
+    if auth.uid() is null or requester_store is null then
+        raise exception 'Only authorized store requesters can submit stock counts.';
+    end if;
+
+    if p_items is null or jsonb_typeof(p_items) is distinct from 'array' then
+        raise exception 'A stock count must include a JSON array of product quantities.';
+    end if;
+
+    if exists (
+        select 1
+        from jsonb_array_elements(p_items) as i(value)
+        where jsonb_typeof(i.value) <> 'object'
+           or coalesce(i.value->>'productId', '') = ''
+           or jsonb_typeof(i.value->'quantity') <> 'number'
+           or coalesce(i.value->>'quantity', '') !~ '^(0|[1-9][0-9]{0,4})(\.[0-9]{1,2})?$'
+    ) then
+        raise exception 'Each counted product must have a valid product ID and a quantity from 0 to 99999.99.';
+    end if;
+
+    if exists (
+        select 1
+        from jsonb_array_elements(p_items) as i(value)
+        group by i.value->>'productId'
+        having count(*) > 1
+    ) then
+        raise exception 'A product can only appear once in each stock count.';
+    end if;
+
+    select s.state
+    into current_state
+    from public.stockroom_state as s
+    where s.id = 'main'
+    for share;
+
+    if not found then
+        raise exception 'The shared inventory has not been initialized.';
+    end if;
+
+    select count(*)::integer
+    into product_count
+    from jsonb_array_elements(coalesce(current_state->'products', '[]'::jsonb)) as p(value)
+    where p.value->>'id' is not null;
+
+    if product_count = 0 or jsonb_array_length(p_items) <> product_count then
+        raise exception 'A stock count must include every product in the current catalog.';
+    end if;
+
+    if exists (
+        select 1
+        from jsonb_array_elements(p_items) as i(value)
+        where not exists (
+            select 1
+            from jsonb_array_elements(coalesce(current_state->'products', '[]'::jsonb)) as p(value)
+            where p.value->>'id' = i.value->>'productId'
+        )
+    ) or exists (
+        select 1
+        from jsonb_array_elements(coalesce(current_state->'products', '[]'::jsonb)) as p(value)
+        where p.value->>'id' is not null
+          and not exists (
+              select 1
+              from jsonb_array_elements(p_items) as i(value)
+              where i.value->>'productId' = p.value->>'id'
+          )
+    ) then
+        raise exception 'A stock count must match the current product catalog.';
+    end if;
+
+    insert into public.stockroom_counts (
+        requester_id, requester_email, store_id, items
+    )
+    values (
+        auth.uid(),
+        coalesce(auth.jwt()->>'email', ''),
+        requester_store,
+        p_items
+    )
+    returning id into count_report_id;
+
+    return count_report_id;
+end;
+$$;
+
+create or replace function public.review_stockroom_count_report(
+    p_count_id uuid,
+    p_decision text
+)
+returns table(app_state jsonb, inventory_revision bigint, count_status text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    count_row public.stockroom_counts%rowtype;
+    current_state jsonb;
+    current_revision bigint;
+    saved_revision bigint;
+    store_name text;
+    product_index integer;
+    product_row jsonb;
+    updated_product jsonb;
+    current_quantity numeric;
+    counted_quantity numeric;
+    adjustment_quantity numeric;
+    count_item record;
+begin
+    if auth.uid() is null or not exists (
+        select 1
+        from public.stockroom_members as m
+        where m.user_id = auth.uid()
+          and m.role = 'admin'
+    ) then
+        raise exception 'Only stockroom administrators can review stock counts.';
+    end if;
+
+    if p_decision is null or p_decision not in ('applied', 'rejected') then
+        raise exception 'Decision must be applied or rejected.';
+    end if;
+
+    select c.*
+    into count_row
+    from public.stockroom_counts as c
+    where c.id = p_count_id
+    for update;
+
+    if not found or count_row.status <> 'pending' then
+        raise exception 'This stock count does not exist or has already been reviewed.';
+    end if;
+
+    if p_decision = 'applied' and exists (
+        select 1
+        from public.stockroom_counts as newer
+        where newer.store_id = count_row.store_id
+          and newer.created_at > count_row.created_at
+          and newer.status <> 'rejected'
+    ) then
+        raise exception 'A newer stock count exists for this store. Review the latest count first.';
+    end if;
+
+    select s.state, s.revision
+    into current_state, current_revision
+    from public.stockroom_state as s
+    where s.id = 'main'
+    for update;
+
+    if not found then
+        raise exception 'The shared inventory has not been initialized.';
+    end if;
+
+    if p_decision = 'rejected' then
+        update public.stockroom_counts
+        set status = 'rejected',
+            reviewed_at = now(),
+            reviewed_by = auth.uid()
+        where id = p_count_id;
+
+        return query select current_state, current_revision, 'rejected'::text;
+        return;
+    end if;
+
+    store_name := case count_row.store_id
+        when 'centro' then 'Loja Botafogo'
+        when 'norte' then 'Loja Copacabana'
+        when 'sul' then 'Loja Ipanema'
+        when 'leste' then 'Loja Leblon'
+    end;
+
+    for count_item in
+        select i.value
+        from jsonb_array_elements(count_row.items) as i(value)
+    loop
+        select (p.ordinality - 1)::integer, p.value
+        into product_index, product_row
+        from jsonb_array_elements(coalesce(current_state->'products', '[]'::jsonb))
+            with ordinality as p(value, ordinality)
+        where p.value->>'id' = count_item.value->>'productId';
+
+        if not found then
+            raise exception 'A counted product is no longer in the inventory.';
+        end if;
+
+        current_quantity := coalesce((product_row->'stock'->>count_row.store_id)::numeric, 0);
+        counted_quantity := (count_item.value->>'quantity')::numeric;
+        adjustment_quantity := counted_quantity - current_quantity;
+
+        if adjustment_quantity <> 0 then
+            updated_product := jsonb_set(
+                product_row,
+                array['stock', count_row.store_id],
+                to_jsonb(counted_quantity),
+                true
+            );
+            current_state := jsonb_set(
+                current_state,
+                array['products', product_index::text],
+                updated_product,
+                false
+            );
+            current_state := jsonb_set(
+                current_state,
+                '{movements}',
+                coalesce(current_state->'movements', '[]'::jsonb)
+                    || jsonb_build_array(jsonb_build_object(
+                        'id', 'm-count-' || gen_random_uuid()::text,
+                        'createdAt', now(),
+                        'type', 'contagem',
+                        'productId', count_item.value->>'productId',
+                        'quantity', adjustment_quantity,
+                        'from', case when adjustment_quantity < 0 then store_name else 'Ajuste de contagem' end,
+                        'to', case when adjustment_quantity < 0 then 'Ajuste de contagem' else store_name end,
+                        'note', 'Contagem semanal confirmada · ' || left(p_count_id::text, 8)
+                    )),
+                true
+            );
+        end if;
+    end loop;
+
+    update public.stockroom_state
+    set state = current_state,
+        revision = revision + 1,
+        updated_at = now()
+    where id = 'main'
+    returning revision into saved_revision;
+
+    update public.stockroom_counts
+    set status = 'applied',
+        reviewed_at = now(),
+        reviewed_by = auth.uid()
+    where id = p_count_id;
+
+    return query select current_state, saved_revision, 'applied'::text;
+end;
+$$;
+
 create or replace function public.review_stockroom_request(
     p_request_id uuid,
     p_decision text,
@@ -541,7 +855,11 @@ $$;
 
 revoke all on function public.get_stockroom_request_catalog() from public, anon;
 revoke all on function public.create_stockroom_request(jsonb, text) from public, anon;
+revoke all on function public.create_stockroom_count_report(jsonb) from public, anon, authenticated;
+revoke all on function public.review_stockroom_count_report(uuid, text) from public, anon, authenticated;
 revoke all on function public.review_stockroom_request(uuid, text, jsonb, text) from public, anon, authenticated;
 grant execute on function public.get_stockroom_request_catalog() to authenticated;
 grant execute on function public.create_stockroom_request(jsonb, text) to authenticated;
+grant execute on function public.create_stockroom_count_report(jsonb) to authenticated;
+grant execute on function public.review_stockroom_count_report(uuid, text) to authenticated;
 grant execute on function public.review_stockroom_request(uuid, text, jsonb, text) to authenticated;
