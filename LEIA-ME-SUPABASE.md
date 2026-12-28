@@ -59,14 +59,26 @@ estoque, e necessario conectar um projeto Supabase e publicar estes arquivos.
 
 ## 3. Publicar no GitHub Pages
 
-1. Copie `index.html`, `script.js`, `style.css` e `supabase-config.js` para a
-   pasta raiz da branch e do repositório configurados em **Settings > Pages**.
-   O `supabase-setup.sql` e este guia são instruções; não precisam ser enviados
-   ao site publicado.
+1. Copie `index.html`, `script.js`, `style.css`, `supabase-config.js` e
+   `logo-okre.png` para a pasta raiz da branch, junto com
+   `manifest.webmanifest` e a pasta `icons`, do repositório configurado em
+   **Settings > Pages**. O `supabase-setup.sql` e este guia são instruções; não
+   precisam ser enviados ao site publicado.
 2. Faça commit e push pelo GitHub Desktop ou VS Code. O Pages publica os
    arquivos após o deploy terminar.
 3. Abra o endereço do Pages e entre com uma das contas incluídas em
    `stockroom_members`.
+
+## Instalar no celular sem loja de aplicativos
+
+- **Android:** abra o site publicado no Chrome, toque em **Instalar app** ou
+  **Adicionar à tela inicial** no menu do navegador e confirme.
+- **iPhone:** abra o site no Safari, toque em **Compartilhar > Adicionar à Tela
+  de Início** e confirme.
+- A instalação cria um ícone na tela inicial e abre o site em uma janela própria.
+  Não é preciso publicar na Play Store ou App Store.
+- O aplicativo precisa de internet para entrar e consultar o estoque. Os dados
+  continuam no Supabase; não há funcionamento offline.
 
 ## Pedidos de reposição das lojas
 
