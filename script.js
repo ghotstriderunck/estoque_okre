@@ -66,7 +66,7 @@ function createDemoState() {
         { id: 'p-piacaba', name: 'Vassoura Piaçaba', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 2, centro: 7, norte: 1, sul: 1, leste: 0 } },
         { id: 'p-rodo', name: 'Rodo', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 2, centro: 7, norte: 1, sul: 1, leste: 0 } },
 
-    ];
+    ].map((product) => ({ ...product, unitCost: null }));
     const today = new Date();
     const daysAgo = (days) => {
         const date = new Date(today);
@@ -120,11 +120,27 @@ function loadState() {
             central: Number(stock.central || 0),
             ...Object.fromEntries(parsed.stores.map((store) => [store.id, Number(stock[store.id] || 0)]))
         };
+        normalizeProductCost(product);
     });
     if (JSON.stringify(parsed) !== saved) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
     }
     return parsed;
+}
+
+function normalizeProductCost(product) {
+    if (product.unitCost === undefined || product.unitCost === null || product.unitCost === '') {
+        const changed = product.unitCost !== null;
+        product.unitCost = null;
+        return changed;
+    }
+    const unitCost = Number(product.unitCost);
+    if (!Number.isFinite(unitCost) || unitCost < 0) {
+        throw new Error(`Custo unitário inválido para ${product.name || product.id}.`);
+    }
+    const changed = product.unitCost !== unitCost;
+    product.unitCost = unitCost;
+    return changed;
 }
 
 let state = loadState();
@@ -149,6 +165,7 @@ const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (character
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[character]));
 const formatNumber = (value) => new Intl.NumberFormat('pt-BR').format(value);
+const formatCurrency = (value) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 const formatDate = (value, includeTime = false) => {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '—';
@@ -160,6 +177,20 @@ const productById = (id) => state.products.find((product) => product.id === id);
 const storeById = (id) => state.stores.find((store) => store.id === id);
 const locationName = (id) => id === 'central' ? 'Estoque central' : storeById(id)?.name || id;
 const productTotal = (product) => Object.values(product.stock).reduce((sum, quantity) => sum + Number(quantity || 0), 0);
+const productUnitCost = (product) => product.unitCost === null || product.unitCost === undefined || product.unitCost === ''
+    ? null
+    : Number.isFinite(Number(product.unitCost)) && Number(product.unitCost) >= 0 ? Number(product.unitCost) : null;
+const productLocationValue = (product, location) => {
+    const unitCost = productUnitCost(product);
+    return unitCost === null ? null : Number(product.stock[location] || 0) * unitCost;
+};
+const totalStockValue = (products = state.products) => products.reduce((sum, product) => {
+    const unitCost = productUnitCost(product);
+    return sum + (unitCost === null ? 0 : productTotal(product) * unitCost);
+}, 0);
+const productsMissingCost = (products = state.products) => products.filter((product) => (
+    productUnitCost(product) === null && productTotal(product) > 0
+)).length;
 const sumLocationStock = (location) => state.products.reduce((sum, product) => sum + Number(product.stock[location] || 0), 0);
 const isLowStock = (product, location) => Number(product.stock[location] || 0) <= Number(product.minStock || 0);
 const reservedQuantity = (productId) => state.transfers
@@ -296,6 +327,7 @@ function mergeCodeCatalog() {
         }
     });
     state.products.forEach((product) => {
+        if (normalizeProductCost(product)) changed = true;
         if (!product.stock) product.stock = { central: 0 };
         state.stores.forEach((store) => {
             if (!(store.id in product.stock)) {
@@ -525,6 +557,11 @@ function pageHeading(eyebrow, title, description, action = '') {
 }
 
 function renderDashboard() {
+    const inventoryValue = totalStockValue();
+    const missingCostCount = productsMissingCost();
+    const valuedProductCount = state.products.filter((product) => (
+        productUnitCost(product) !== null && productTotal(product) > 0
+    )).length;
     const totalCentral = sumLocationStock('central');
     const totalStores = state.stores.reduce((sum, store) => sum + sumLocationStock(store.id), 0);
     const lowProducts = state.products.flatMap((product) => [
@@ -540,6 +577,7 @@ function renderDashboard() {
     return `
         ${pageHeading(todayLabel, 'Bom dia, equipe 👋', 'Acompanhe o estoque central e a distribuição das suas lojas.', '<button class="button button-primary" data-action="open-transfer"><span>＋</span> Nova transferência</button>')}
         <div class="summary-grid">
+            <article class="summary-card"><div class="summary-top"><span>${missingCostCount ? 'Valor parcial em estoque' : 'Valor total em estoque'}</span><span class="summary-icon icon-blue">R$</span></div><strong class="summary-card-currency">${valuedProductCount ? formatCurrency(inventoryValue) : '—'}</strong><small>${missingCostCount ? `${missingCostCount} produtos com saldo sem custo` : 'Custo unitário atual × saldo'}</small></article>
             <article class="summary-card"><div class="summary-top"><span>Alertas de estoque baixo</span><span class="summary-icon icon-amber">⌁</span></div><strong>${formatNumber(lowProducts.length)} <span class="metric-unit">alertas</span></strong><small>${lowProducts.length ? '<span class="warning-dot">●</span> Produtos no mínimo ou abaixo' : 'Tudo dentro do nível mínimo'}</small></article>
             <article class="summary-card"><div class="summary-top"><span>Transferências pendentes</span><span class="summary-icon icon-green">⇄</span></div><strong>${formatNumber(pending.length)}</strong><small>Rascunhos, separação e envio</small></article>
         </div>
@@ -599,7 +637,7 @@ function stockLocationOptions(selected) {
 
 function stockRows(location) {
     const products = state.products.filter((product) => matchesSearch(product.name, product.category, product.id));
-    if (!products.length) return '<tr><td class="table-empty" colspan="6">Nenhum produto encontrado.</td></tr>';
+    if (!products.length) return '<tr><td class="table-empty" colspan="7">Nenhum produto encontrado.</td></tr>';
     return products.map((product) => {
         const quantity = Number(product.stock[location] || 0);
         const low = isLowStock(product, location);
@@ -608,8 +646,9 @@ function stockRows(location) {
             <td>${escapeHTML(product.unit)}</td>
             <td><strong class="${low ? 'quantity-low' : ''}">${formatNumber(quantity)}</strong> <span class="muted">${escapeHTML(product.unit)}${quantity === 1 ? '' : 's'}</span></td>
             <td>${formatNumber(product.minStock)} <span class="muted">${escapeHTML(product.unit)}s</span></td>
+            <td>${productUnitCost(product) === null ? '<span class="muted">Não informado</span>' : formatCurrency(productUnitCost(product))}</td>
             <td><span class="stock-state ${low ? 'stock-state-low' : 'stock-state-ok'}"><i></i>${low ? 'Estoque baixo' : 'Em estoque'}</span></td>
-            <td class="table-actions"><button class="icon-button" title="Ajustar estoque" aria-label="Ajustar ${escapeHTML(product.name)}" data-action="open-adjustment" data-product="${escapeHTML(product.id)}" data-location="${escapeHTML(location)}">±</button></td>
+            <td class="table-actions"><button class="icon-button" title="${productUnitCost(product) === null ? 'Definir custo' : 'Alterar custo'}" aria-label="${productUnitCost(product) === null ? 'Definir custo' : 'Alterar custo'} de ${escapeHTML(product.name)}" data-action="open-cost" data-product="${escapeHTML(product.id)}">R$</button><button class="icon-button" title="Ajustar estoque" aria-label="Ajustar ${escapeHTML(product.name)}" data-action="open-adjustment" data-product="${escapeHTML(product.id)}" data-location="${escapeHTML(location)}">±</button></td>
         </tr>`;
     }).join('');
 }
@@ -627,8 +666,8 @@ function renderInventory() {
         </div>
         <section class="panel table-panel">
             <div class="panel-heading table-heading"><div><h2>${escapeHTML(locationTitle)}</h2><p>${state.products.length} produtos cadastrados · quantidades ilustrativas</p></div></div>
-            <div class="table-wrap"><table class="data-table"><thead><tr><th>Produto</th><th>Unidade</th><th>Quantidade</th><th>Nível mínimo</th><th>Situação</th><th></th></tr></thead><tbody>${stockRows(stockLocation)}</tbody></table></div>
-            <div class="table-footer"><span>Exibindo ${state.products.filter((product) => matchesSearch(product.name, product.category, product.id)).length} produtos</span><span>Disponível = saldo menos transferências em separação/envio</span></div>
+            <div class="table-wrap"><table class="data-table"><thead><tr><th>Produto</th><th>Unidade</th><th>Quantidade</th><th>Nível mínimo</th><th>Custo unitário</th><th>Situação</th><th></th></tr></thead><tbody>${stockRows(stockLocation)}</tbody></table></div>
+            <div class="table-footer"><span>Exibindo ${state.products.filter((product) => matchesSearch(product.name, product.category, product.id)).length} produtos</span><span>Clique em R$ para cadastrar ou alterar o custo unitário · disponível = saldo menos transferências em separação/envio</span></div>
         </section>`;
 }
 
@@ -659,7 +698,7 @@ function renderStoreDetail() {
             <article class="summary-card"><div class="summary-top"><span>Produtos abaixo do mínimo</span><span class="summary-icon icon-amber">⌁</span></div><strong>${low}</strong><small>Consulte para planejar reposições</small></article>
             <article class="summary-card"><div class="summary-top"><span>Transferências registradas</span><span class="summary-icon icon-green">⇄</span></div><strong>${transfers}</strong><small>Em todos os status</small></article>
         </div>
-        <section class="panel table-panel"><div class="panel-heading table-heading"><div><h2>Produtos da loja</h2><p>Saldo local comparado ao nível mínimo</p></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Produto</th><th>Unidade</th><th>Quantidade</th><th>Nível mínimo</th><th>Situação</th><th></th></tr></thead><tbody>${stockRows(store.id)}</tbody></table></div></section>`;
+        <section class="panel table-panel"><div class="panel-heading table-heading"><div><h2>Produtos da loja</h2><p>Saldo local comparado ao nível mínimo</p></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Produto</th><th>Unidade</th><th>Quantidade</th><th>Nível mínimo</th><th>Custo unitário</th><th>Situação</th><th></th></tr></thead><tbody>${stockRows(store.id)}</tbody></table></div></section>`;
 }
 
 function filteredTransfers() {
@@ -729,14 +768,29 @@ function renderMovements() {
         }).join('') : '<tr><td colspan="7" class="table-empty">Nenhuma movimentação encontrada.</td></tr>'}</tbody></table></div></section>`;
 }
 
+function stockValueCell(product, location) {
+    const quantity = Number(product.stock[location] || 0);
+    const value = productLocationValue(product, location);
+    const low = isLowStock(product, location);
+    return `<td><strong class="${low ? 'quantity-low' : ''}">${formatNumber(quantity)}</strong><small class="cell-subtitle">${value === null ? 'Custo pendente' : formatCurrency(value)}</small></td>`;
+}
+
 function renderReports() {
     const locations = [{ id: 'central', name: 'Estoque central' }, ...state.stores.map((store) => ({ id: store.id, name: store.name }))];
     const filtered = state.products.filter((product) => matchesSearch(product.name, product.category, product.id));
+    const missingCostCount = productsMissingCost();
+    const valuedProductCount = state.products.filter((product) => (
+        productUnitCost(product) !== null && productTotal(product) > 0
+    )).length;
     return `
         ${pageHeading('ANÁLISE', 'Relatórios', 'Resumo do saldo por localização para apoiar compras e reposições.', '<div class="report-actions"><button class="button button-outline" data-action="export-stock">↓ Exportar saldo atual</button><button class="button button-primary" data-action="open-movement-export">↓ Movimentações por período</button></div>')}
-        <div class="report-highlight"><span class="summary-icon icon-blue">▥</span><div><small>Total de unidades cadastradas</small><strong>${formatNumber(state.products.reduce((sum, product) => sum + productTotal(product), 0))}</strong></div><p>Somatório do central e das quatro lojas · dados demonstrativos</p></div>
-        <section class="panel table-panel"><div class="panel-heading table-heading"><div><h2>Posição de estoque por produto</h2><p>Inclui saldo e nível mínimo de referência</p></div></div><div class="table-wrap"><table class="data-table report-table"><thead><tr><th>Produto</th><th>Central</th>${state.stores.map((store) => `<th>${escapeHTML(store.name)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${filtered.length ? filtered.map((product) => `<tr><td><div class="table-product"><span class="product-mini-icon">▤</span><span><strong>${escapeHTML(product.name)}</strong><small>Nível mínimo: ${formatNumber(product.minStock)} ${escapeHTML(product.unit)}s</small></span></div></td><td class="${isLowStock(product, 'central') ? 'quantity-low' : ''}">${formatNumber(product.stock.central || 0)}</td>${state.stores.map((store) => `<td>${formatNumber(product.stock[store.id] || 0)}</td>`).join('')}<td><strong>${formatNumber(productTotal(product))}</strong></td></tr>`).join('') : '<tr><td colspan="7" class="table-empty">Nenhum produto encontrado.</td></tr>'}</tbody></table></div><div class="table-footer"><span>Estoque mínimo é configurado por produto e usado como referência em todas as localizações.</span><span>Exportação em CSV compatível com planilhas.</span></div></section>
-        <section class="report-note"><span>i</span><p><strong>Sobre este relatório</strong> A posição de estoque mostra os saldos atuais. Exporte o histórico de movimentações escolhendo um período.</p></section>`;
+        <div class="report-highlight"><span class="summary-icon icon-blue">R$</span><div><small>${missingCostCount ? 'Valor parcial do estoque' : 'Valor total do estoque'}</small><strong>${valuedProductCount ? formatCurrency(totalStockValue()) : '—'}</strong></div><p>${missingCostCount ? `${missingCostCount} produtos com saldo sem custo cadastrado` : 'Custo unitário atual × saldo total'}</p></div>
+        <section class="panel table-panel"><div class="panel-heading table-heading"><div><h2>Posição de estoque e valor por produto</h2><p>Saldo e valor calculado por localização</p></div></div><div class="table-wrap"><table class="data-table report-table"><thead><tr><th>Produto</th><th>Custo unitário</th>${locations.map((location) => `<th>${escapeHTML(location.name)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${filtered.length ? filtered.map((product) => {
+            const unitCost = productUnitCost(product);
+            const totalValue = unitCost === null ? null : productTotal(product) * unitCost;
+            return `<tr><td><div class="table-product"><span class="product-mini-icon">▤</span><span><strong>${escapeHTML(product.name)}</strong><small>Nível mínimo: ${formatNumber(product.minStock)} ${escapeHTML(product.unit)}s</small></span></div></td><td>${unitCost === null ? '<span class="muted">Não informado</span>' : formatCurrency(unitCost)}</td>${locations.map((location) => stockValueCell(product, location.id)).join('')}<td><strong>${formatNumber(productTotal(product))}</strong><small class="cell-subtitle">${totalValue === null ? 'Custo pendente' : formatCurrency(totalValue)}</small></td></tr>`;
+        }).join('') : '<tr><td colspan="8" class="table-empty">Nenhum produto encontrado.</td></tr>'}</tbody></table></div><div class="table-footer"><span>Estoque mínimo é configurado por produto e usado como referência em todas as localizações.</span><span>Valor calculado pelo custo unitário atual; exporte o CSV para análise.</span></div></section>
+        <section class="report-note"><span>i</span><p><strong>Sobre este relatório</strong> O valor do estoque é quantidade × custo unitário atual. Produtos com saldo e sem custo informado não entram no total.</p></section>`;
 }
 
 function openModal(title, content, wide = false) {
@@ -786,7 +840,23 @@ function openProductModal() {
             <label>Nome do produto<input name="name" required maxlength="80" placeholder="Ex.: Café torrado 500 g"></label>
             <div class="form-grid"><label>Categoria<input name="category" required maxlength="40" placeholder="Ex.: Mercearia"></label><label>Unidade<input name="unit" required maxlength="20" placeholder="Ex.: pacote"></label></div>
             <div class="form-grid"><label>Estoque mínimo<input name="minStock" type="number" min="0" step="1" value="5" required></label><label>Saldo inicial no central<input name="quantity" type="number" min="0" step="1" value="0" required></label></div>
+            <label>Custo de compra por unidade cadastrada (R$)<input name="unitCost" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ex.: 12,50"></label>
+            <div class="form-hint">Informe o custo por pacote, caixa, fardo ou unidade cadastrada. Deixe vazio se ainda não souber.</div>
             <div class="modal-actions"><button type="button" class="button button-outline" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">Cadastrar produto</button></div>
+        </form>`);
+}
+
+function openProductCostModal(productId) {
+    const product = productById(productId);
+    if (!product) return;
+    const unitCost = productUnitCost(product);
+    openModal('Custo do produto', `
+        <form id="product-cost-form" class="modal-form">
+            <p class="modal-intro"><strong>${escapeHTML(product.name)}</strong> · custo de compra por ${escapeHTML(product.unit)}.</p>
+            <input type="hidden" name="productId" value="${escapeHTML(product.id)}">
+            <label>Custo unitário (R$)<input name="unitCost" type="number" min="0" step="0.01" inputmode="decimal" value="${unitCost === null ? '' : unitCost}" placeholder="Ex.: 12,50"></label>
+            <div class="form-hint">Esse custo será aplicado ao saldo atual no central e nas lojas. Deixe vazio para remover o custo cadastrado.</div>
+            <div class="modal-actions"><button type="button" class="button button-outline" data-action="close-modal">Cancelar</button><button class="button button-primary" type="submit">Salvar custo</button></div>
         </form>`);
 }
 
@@ -856,21 +926,40 @@ async function onProductSubmit(form) {
     const unit = String(data.get('unit') || '').trim();
     const minStock = Number(data.get('minStock'));
     const quantity = Number(data.get('quantity'));
+    const unitCostInput = String(data.get('unitCost') || '').trim();
+    const unitCost = unitCostInput === '' ? null : Number(unitCostInput);
     if (state.products.some((product) => product.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) {
         showToast('Já existe um produto com esse nome.', 'error');
         return;
     }
-    if (!name || !category || !unit || !Number.isInteger(minStock) || minStock < 0 || !Number.isInteger(quantity) || quantity < 0) {
+    if (!name || !category || !unit || !Number.isInteger(minStock) || minStock < 0 || !Number.isInteger(quantity) || quantity < 0
+        || (unitCost !== null && (!Number.isFinite(unitCost) || unitCost < 0))) {
         showToast('Confira os dados do produto.', 'error');
         return;
     }
     const id = `p-${Date.now().toString(36)}`;
-    state.products.push({ id, name, category, unit, minStock, stock: { central: quantity, ...Object.fromEntries(state.stores.map((store) => [store.id, 0])) } });
+    state.products.push({ id, name, category, unit, minStock, unitCost, stock: { central: quantity, ...Object.fromEntries(state.stores.map((store) => [store.id, 0])) } });
     if (quantity > 0) recordMovement({ type: 'ajuste', productId: id, quantity, from: 'Cadastro inicial', to: 'Estoque central', note: 'Saldo inicial do produto' });
     if (!await persist()) return;
     closeModal();
     render();
     showToast('Produto cadastrado no estoque central.');
+}
+
+async function onProductCostSubmit(form) {
+    const data = new FormData(form);
+    const product = productById(data.get('productId'));
+    const unitCostInput = String(data.get('unitCost') || '').trim();
+    const unitCost = unitCostInput === '' ? null : Number(unitCostInput);
+    if (!product || (unitCost !== null && (!Number.isFinite(unitCost) || unitCost < 0))) {
+        showToast('Informe um custo unitário válido.', 'error');
+        return;
+    }
+    product.unitCost = unitCost;
+    if (!await persist()) return;
+    closeModal();
+    render();
+    showToast(unitCost === null ? 'Custo removido do produto.' : `Custo atualizado para ${formatCurrency(unitCost)}.`);
 }
 
 async function onAdjustmentSubmit(form) {
@@ -1000,12 +1089,22 @@ function downloadCSV(filename, rows) {
 
 function exportStock() {
     const locations = [{ id: 'central', name: 'Estoque central' }, ...state.stores.map((store) => ({ id: store.id, name: store.name }))];
-    const rows = [['Produto', 'Categoria', 'Unidade', 'Estoque mínimo', ...locations.map((location) => location.name), 'Total']];
+    const rows = [[
+        'Produto', 'Categoria', 'Unidade', 'Estoque mínimo', 'Custo unitário',
+        ...locations.flatMap((location) => [`${location.name} - Quantidade`, `${location.name} - Valor`]),
+        'Total de unidades', 'Valor total'
+    ]];
     state.products.forEach((product) => rows.push([
         product.name, product.category, product.unit, product.minStock,
-        ...locations.map((location) => Number(product.stock[location.id] || 0)), productTotal(product)
+        productUnitCost(product) ?? '',
+        ...locations.flatMap((location) => [
+            Number(product.stock[location.id] || 0),
+            productLocationValue(product, location.id) ?? ''
+        ]),
+        productTotal(product),
+        productUnitCost(product) === null ? '' : productTotal(product) * productUnitCost(product)
     ]));
-    downloadCSV('relatorio-estoque-demo.csv', rows);
+    downloadCSV('relatorio-estoque.csv', rows);
     showToast('Relatório CSV exportado.');
 }
 
@@ -1065,6 +1164,7 @@ async function handleClick(event) {
     const { action } = button.dataset;
     if (action === 'open-transfer') openTransferModal(button.dataset.store || '');
     else if (action === 'open-product') openProductModal();
+    else if (action === 'open-cost') openProductCostModal(button.dataset.product);
     else if (action === 'open-adjustment') openAdjustmentModal(button.dataset.product, button.dataset.location);
     else if (action === 'open-store') {
         selectedStoreId = button.dataset.store;
@@ -1102,6 +1202,7 @@ document.addEventListener('submit', async (event) => {
     const handlers = {
         'transfer-form': onTransferSubmit,
         'product-form': onProductSubmit,
+        'product-cost-form': onProductCostSubmit,
         'adjust-form': onAdjustmentSubmit,
         'receive-form': onReceiveSubmit,
         'movement-export-form': exportMovementsForPeriod
