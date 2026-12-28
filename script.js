@@ -19,6 +19,7 @@ const VIEW_LABELS = {
     'store-detail': 'Estoque da loja',
     transfers: 'Transferências',
     requests: 'Solicitações',
+    counts: 'Contagens semanais',
     movements: 'Movimentações',
     reports: 'Relatórios'
 };
@@ -169,6 +170,7 @@ let currentRole = 'admin';
 let requesterStoreId = '';
 let requestCatalog = [];
 let stockroomRequests = [];
+let stockroomCounts = [];
 
 // Funções auxiliares usadas pelos renderizadores e pelas validações de estoque.
 const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -306,7 +308,7 @@ function showSharedWorkspace(email) {
     const requester = currentRole === 'requester';
     document.body.classList.toggle('requester-mode', requester);
     document.getElementById('data-mode-banner').innerHTML = requester
-        ? `<span>✓</span><div><strong>${escapeHTML(locationName(requesterStoreId))}:</strong> envie pedidos de reposição e acompanhe as respostas do administrador.</div>`
+        ? `<span>✓</span><div><strong>${escapeHTML(locationName(requesterStoreId))}:</strong> envie pedidos, contagens semanais e acompanhe as respostas do administrador.</div>`
         : '<span>✓</span><div><strong>Estoque compartilhado:</strong> as alterações são salvas no Supabase e ficam disponíveis para os usuários autorizados.</div>';
     document.getElementById('storage-note').innerHTML = requester
         ? `<span class="note-icon">✓</span><div><strong>Solicitante</strong><p>${escapeHTML(locationName(requesterStoreId))}</p></div>`
@@ -381,6 +383,7 @@ async function openSharedWorkspace(session) {
         if (catalogError) throw catalogError;
         requestCatalog = Array.isArray(catalog) ? catalog : [];
         await refreshStockroomRequests();
+        await refreshStockroomCounts();
         currentView = 'requests';
         render();
         showSharedWorkspace(session.user?.email);
@@ -425,6 +428,7 @@ async function openSharedWorkspace(session) {
         await persist();
     }
 
+    await refreshStockroomCounts();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     render();
     showSharedWorkspace(session.user?.email);
@@ -465,6 +469,7 @@ function showLocalWorkspace() {
     document.querySelectorAll('.navigation .nav-link').forEach((link) => {
         if (link.dataset.view !== 'requests') link.hidden = false;
     });
+    document.querySelector('.nav-link[data-view="counts"]').hidden = true;
     document.querySelector('.reset-link').hidden = false;
     document.getElementById('connection-pill').innerHTML = '<span></span> MODO LOCAL';
     document.getElementById('data-mode-banner').innerHTML =
@@ -502,6 +507,7 @@ async function initializeApp() {
             requesterStoreId = '';
             requestCatalog = [];
             stockroomRequests = [];
+            stockroomCounts = [];
             state = createDemoState();
             localStorage.removeItem(STORAGE_KEY);
             showAuthGate('Você saiu do estoque compartilhado.');
@@ -612,6 +618,7 @@ function renderView() {
         'store-detail': renderStoreDetail,
         transfers: renderTransfers,
         requests: renderRequests,
+        counts: renderCounts,
         movements: renderMovements,
         reports: renderReports
     };
@@ -692,8 +699,8 @@ function transferPreview(transfer) {
 
 function activityItem(movement) {
     const product = productById(movement.productId);
-    const icon = movement.type === 'ajuste' ? '±' : movement.type === 'separacao' ? '⇄' : '↙';
-    const title = movement.type === 'ajuste' ? 'Ajuste de estoque' : movement.type === 'separacao' ? 'Transferência atualizada' : 'Recebimento confirmado';
+    const icon = movement.type === 'contagem' ? '▦' : movement.type === 'ajuste' ? '±' : movement.type === 'separacao' ? '⇄' : '↙';
+    const title = movement.type === 'contagem' ? 'Contagem semanal' : movement.type === 'ajuste' ? 'Ajuste de estoque' : movement.type === 'separacao' ? 'Transferência atualizada' : 'Recebimento confirmado';
     const qty = movement.quantity > 0 ? `+${formatNumber(movement.quantity)}` : formatNumber(movement.quantity);
     return `<div class="activity-item"><span class="activity-icon activity-${escapeHTML(movement.type)}">${icon}</span><div class="activity-copy"><strong>${title}</strong><small>${escapeHTML(product?.name || 'Produto')} · ${escapeHTML(movement.note || '')}</small></div><div class="activity-meta"><b>${qty}</b><small>${formatDate(movement.createdAt, true)}</small></div></div>`;
 }
@@ -825,6 +832,11 @@ const REQUEST_STATUS_LABELS = {
     approved: 'Aprovado · transferências criadas',
     rejected: 'Recusado'
 };
+const STOCK_COUNT_STATUS_LABELS = {
+    pending: 'Aguardando conferência',
+    applied: 'Saldo atualizado',
+    rejected: 'Inválida'
+};
 
 async function refreshStockroomRequests() {
     if (!supabaseClient) return;
@@ -834,6 +846,17 @@ async function refreshStockroomRequests() {
         .order('created_at', { ascending: false });
     if (error) throw error;
     stockroomRequests = Array.isArray(data) ? data : [];
+}
+
+async function refreshStockroomCounts() {
+    if (!supabaseClient) return;
+    const { data, error } = await supabaseClient
+        .from('stockroom_counts')
+        .select('id, requester_email, store_id, items, status, created_at, reviewed_at')
+        .order('created_at', { ascending: false })
+        .limit(100);
+    if (error) throw error;
+    stockroomCounts = Array.isArray(data) ? data : [];
 }
 
 function requestItemsSummary(items, catalog = state.products) {
@@ -864,7 +887,7 @@ function renderRequests() {
                     ${request.transfer_ids?.length ? `<small class="muted">Transferências: ${request.transfer_ids.map(escapeHTML).join(', ')}</small>` : ''}
                 </article>`).join('')
             : '<div class="empty-state compact"><strong>Você ainda não fez pedidos.</strong><p>Use o formulário para solicitar produtos ao administrador.</p></div>';
-        return `${pageHeading('REPOSIÇÃO', `Pedidos · ${store?.name || 'Loja'}`, 'Peça produtos ao administrador e acompanhe o andamento.', '')}
+        return `${pageHeading('REPOSIÇÃO', `Pedidos · ${store?.name || 'Loja'}`, 'Peça produtos ao administrador, envie contagens semanais e acompanhe o andamento.', '')}
             <section class="panel request-form-panel">
                 <div class="panel-heading"><div><h2>Novo pedido</h2><p>O estoque não muda até o administrador analisar e aprovar.</p></div></div>
                 ${requestCatalog.length ? `<form id="stock-request-form" class="request-form">
@@ -872,6 +895,18 @@ function renderRequests() {
                     <div class="form-grid"><label>Quantidade solicitada<input name="quantity" type="number" min="1" max="99999" step="1" required placeholder="Ex.: 5"></label><label>Observação <span class="optional">(opcional)</span><input name="note" maxlength="500" placeholder="Ex.: reposição para a semana"></label></div>
                     <div class="modal-actions"><button class="button button-primary" type="submit">Enviar pedido</button></div>
                 </form>` : '<div class="empty-state compact"><strong>O catálogo ainda não está disponível.</strong><p>Peça ao administrador para conferir se o estoque compartilhado foi inicializado.</p></div>'}
+            </section>
+            <details class="panel stock-count-panel">
+                <summary><strong>Enviar contagem semanal</strong><small>Informe quanto restou na loja. O saldo só muda após a conferência do administrador.</small></summary>
+                <form id="stock-count-form" class="stock-count-form">
+                    <p class="form-hint">Conte todos os produtos e informe 0 quando não houver saldo. Para pacotes abertos, use uma fração aproximada, como 0,5.</p>
+                    <div class="stock-count-inputs">${requestCatalog.map((product) => `<label class="stock-count-row"><span><strong>${escapeHTML(product.product_name)}</strong><small>${escapeHTML(product.unit)}</small></span><input name="countQuantity" data-product="${escapeHTML(product.product_id)}" type="number" min="0" max="99999.99" step="0.01" inputmode="decimal" required aria-label="Quantidade restante de ${escapeHTML(product.product_name)}"></label>`).join('')}</div>
+                    <div class="modal-actions"><button class="button button-primary" type="submit" ${requestCatalog.length ? '' : 'disabled'}>Enviar contagem</button></div>
+                </form>
+            </details>
+            <section class="request-list stock-count-history">
+                <div class="panel-heading"><div><h2>Minhas contagens</h2><p>${stockroomCounts.length} enviadas</p></div><button class="button button-outline button-small" data-action="refresh-counts">Atualizar</button></div>
+                ${stockroomCounts.length ? stockroomCounts.map((count) => `<article class="request-card"><div class="request-card-heading"><strong>Contagem enviada em ${escapeHTML(formatDate(count.created_at, true))}</strong><span class="request-status request-${count.status === 'applied' ? 'approved' : count.status === 'rejected' ? 'rejected' : 'pending'}">${STOCK_COUNT_STATUS_LABELS[count.status] || 'Status desconhecido'} · ${Array.isArray(count.items) ? count.items.length : 0} produtos</span></div></article>`).join('') : '<div class="empty-state compact"><strong>Nenhuma contagem enviada.</strong><p>Quando enviar a primeira, ela aparecerá aqui.</p></div>'}
             </section>
             <section class="request-list"><div class="panel-heading"><div><h2>Meus pedidos</h2><p>${stockroomRequests.length} pedidos registrados</p></div><button class="button button-outline button-small" data-action="refresh-requests">Atualizar</button></div>${rows}</section>`;
     }
@@ -915,16 +950,112 @@ function openRequestReviewModal(requestId) {
     </form>`);
 }
 
+function previousCountFor(report) {
+    if (report.status !== 'applied') return null;
+    const reportTime = new Date(report.created_at).getTime();
+    return stockroomCounts
+        .filter((candidate) => (
+            candidate.store_id === report.store_id
+            && candidate.status === 'applied'
+            && new Date(candidate.created_at).getTime() < reportTime
+        ))
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0] || null;
+}
+
+function countConsumptionDetails(report, previous, item) {
+    if (!previous || report.status !== 'applied') return null;
+    const previousItem = previous.items.find((candidate) => candidate.productId === item.productId);
+    if (!previousItem) return null;
+    const start = new Date(previous.created_at).getTime();
+    const end = new Date(report.created_at).getTime();
+    const store = locationName(report.store_id);
+    let received = 0;
+    let adjustments = 0;
+    state.movements.forEach((movement) => {
+        const timestamp = new Date(movement.createdAt).getTime();
+        if (movement.productId !== item.productId || timestamp <= start || timestamp > end) return;
+        const quantity = Number(movement.quantity) || 0;
+        if (movement.type === 'recebimento' && movement.to === store) received += quantity;
+        if (movement.type === 'ajuste') {
+            if (movement.to === store && movement.from !== store) adjustments += quantity;
+            else if (movement.from === store && movement.to !== store) adjustments += quantity;
+        }
+    });
+    const consumption = Number(previousItem.quantity) + received + adjustments - Number(item.quantity);
+    return { received, adjustments, consumption };
+}
+
+function renderCounts() {
+    if (!supabaseClient) {
+        return `${pageHeading('ESTOQUE POR LOJA', 'Contagens semanais', 'Compare as contagens para estimar o consumo dos funcionários.', '')}
+            <section class="panel empty-state"><strong>As contagens compartilhadas precisam do Supabase.</strong></section>`;
+    }
+    if (currentRole !== 'admin') {
+        return `${pageHeading('ESTOQUE POR LOJA', 'Contagens semanais', '', '')}
+            <section class="panel empty-state"><strong>Esta área é exclusiva para administradores.</strong></section>`;
+    }
+    const reports = stockroomCounts.filter((report) => matchesSearch(
+        storeById(report.store_id)?.name,
+        report.requester_email,
+        ...(Array.isArray(report.items) ? report.items.map((item) => productById(item.productId)?.name) : [])
+    ));
+    return `${pageHeading('ESTOQUE POR LOJA', 'Contagens semanais', 'Veja o saldo contado e estime o consumo entre contagens.', '<button class="button button-outline" data-action="refresh-counts">Atualizar contagens</button>')}
+        <section class="report-note stock-count-explainer"><span>i</span><p><strong>Como o consumo é estimado</strong> Contagem anterior + recebimentos + ajustes registrados − contagem atual. Perdas ou diferenças que não foram registradas separadamente entram no consumo estimado.</p></section>
+        <section class="stock-count-reports">${reports.length ? reports.map((report) => {
+            const previous = previousCountFor(report);
+            const store = storeById(report.store_id);
+            const items = Array.isArray(report.items) ? report.items : [];
+            const hasNewerCount = stockroomCounts.some((candidate) => (
+                candidate.store_id === report.store_id
+                && candidate.status !== 'rejected'
+                && new Date(candidate.created_at).getTime() > new Date(report.created_at).getTime()
+            ));
+            const rows = items.map((item) => {
+                const product = productById(item.productId);
+                const details = countConsumptionDetails(report, previous, item);
+                const consumption = details && Number(details.consumption.toFixed(2));
+                const consumptionText = details
+                    ? consumption < 0
+                        ? `0 · saldo aumentou ${formatNumber(Math.abs(consumption))}`
+                        : formatNumber(consumption)
+                    : report.status === 'pending'
+                        ? 'Aguardando conferência'
+                        : report.status === 'rejected'
+                            ? 'Não considerada'
+                            : 'Sem contagem anterior';
+                const receivedText = details
+                    ? `${details.received > 0 ? '+' : ''}${formatNumber(details.received)}`
+                    : '—';
+                const adjustmentText = details
+                    ? `${details.adjustments > 0 ? '+' : ''}${formatNumber(details.adjustments)}`
+                    : '—';
+                return `<tr><td><strong>${escapeHTML(product?.name || 'Produto removido')}</strong></td><td>${formatNumber(Number(item.quantity))} ${escapeHTML(product?.unit || 'un.')}</td><td>${receivedText}</td><td>${adjustmentText}</td><td><strong>${consumptionText}</strong></td></tr>`;
+            }).join('');
+            const statusClass = report.status === 'applied' ? 'request-approved' : report.status === 'rejected' ? 'request-rejected' : 'request-pending';
+            const actions = report.status === 'pending'
+                ? `<div class="request-actions stock-count-actions"><button class="button button-primary button-small" data-action="review-stock-count" data-decision="applied" data-count="${escapeHTML(report.id)}" ${hasNewerCount ? 'disabled title="Revise primeiro a contagem mais recente desta loja."' : ''}>Confirmar e atualizar saldo</button><button class="button button-outline button-small danger-button" data-action="review-stock-count" data-decision="rejected" data-count="${escapeHTML(report.id)}">Marcar inválida</button></div>`
+                : '';
+            const periodNote = report.status === 'pending'
+                ? '<p class="stock-count-period">Aguardando revisão do administrador; o saldo da loja ainda não foi alterado.</p>'
+                : report.status === 'rejected'
+                    ? '<p class="stock-count-period">Esta contagem foi marcada como inválida e não será usada no cálculo.</p>'
+                    : previous
+                        ? `<p class="stock-count-period">Consumo desde a contagem de ${escapeHTML(formatDate(previous.created_at, true))}</p>`
+                        : '<p class="stock-count-period">Primeira contagem válida desta loja; o consumo estimado aparecerá após a próxima contagem aprovada.</p>';
+            return `<article class="panel stock-count-report"><div class="panel-heading table-heading"><div><h2>${escapeHTML(store?.name || 'Loja')}</h2><p>Enviada por ${escapeHTML(report.requester_email)} · ${escapeHTML(formatDate(report.created_at, true))}</p></div><span class="request-status ${statusClass}">${STOCK_COUNT_STATUS_LABELS[report.status] || 'Status desconhecido'} · ${items.length} produtos</span></div>${periodNote}<div class="table-wrap"><table class="data-table stock-count-table"><thead><tr><th>Produto</th><th>Contado</th><th>Recebido</th><th>Ajuste</th><th>Consumo estimado</th></tr></thead><tbody>${rows}</tbody></table></div>${actions}</article>`;
+        }).join('') : '<div class="empty-state compact"><strong>Nenhuma contagem encontrada.</strong><p>As contagens enviadas pelas lojas aparecerão aqui.</p></div>'}</section>`;
+}
+
 function renderMovements() {
     const movements = state.movements.filter((movement) => {
         const product = productById(movement.productId);
         return (movementTypeFilter === 'all' || movement.type === movementTypeFilter) &&
             matchesSearch(product?.name, movement.note, movement.from, movement.to, movement.transferId);
     });
-    const movementLabel = { recebimento: 'Recebimento', ajuste: 'Ajuste', separacao: 'Transferência' };
+    const movementLabel = { recebimento: 'Recebimento', ajuste: 'Ajuste', separacao: 'Transferência', contagem: 'Contagem semanal' };
     return `
-        ${pageHeading('RASTREABILIDADE', 'Movimentações', 'Histórico de entradas, ajustes e transferências de estoque.')}
-        <section class="panel table-panel"><div class="panel-heading table-heading"><div><h2>Histórico de estoque</h2><p>${movements.length} registros · mais recentes primeiro</p></div><div class="filter-row"><label class="sr-only" for="movement-filter">Filtrar movimentações</label><select id="movement-filter"><option value="all" ${movementTypeFilter === 'all' ? 'selected' : ''}>Todos os tipos</option><option value="recebimento" ${movementTypeFilter === 'recebimento' ? 'selected' : ''}>Recebimentos</option><option value="ajuste" ${movementTypeFilter === 'ajuste' ? 'selected' : ''}>Ajustes</option><option value="separacao" ${movementTypeFilter === 'separacao' ? 'selected' : ''}>Transferências</option></select></div></div>
+        ${pageHeading('RASTREABILIDADE', 'Movimentações', 'Histórico de entradas, ajustes, contagens e transferências de estoque.')}
+        <section class="panel table-panel"><div class="panel-heading table-heading"><div><h2>Histórico de estoque</h2><p>${movements.length} registros · mais recentes primeiro</p></div><div class="filter-row"><label class="sr-only" for="movement-filter">Filtrar movimentações</label><select id="movement-filter"><option value="all" ${movementTypeFilter === 'all' ? 'selected' : ''}>Todos os tipos</option><option value="recebimento" ${movementTypeFilter === 'recebimento' ? 'selected' : ''}>Recebimentos</option><option value="ajuste" ${movementTypeFilter === 'ajuste' ? 'selected' : ''}>Ajustes</option><option value="separacao" ${movementTypeFilter === 'separacao' ? 'selected' : ''}>Transferências</option><option value="contagem" ${movementTypeFilter === 'contagem' ? 'selected' : ''}>Contagens semanais</option></select></div></div>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>Data e hora</th><th>Tipo</th><th>Produto</th><th>Quantidade</th><th>Origem</th><th>Destino</th><th>Detalhes</th><th>Ações</th></tr></thead><tbody>${movements.length ? movements.map((movement) => {
             const product = productById(movement.productId);
             const quantity = Number(movement.quantity);
@@ -1116,6 +1247,125 @@ async function onStockRequestSubmit(form) {
     }
     render();
     showToast('Pedido enviado ao administrador.');
+}
+
+async function onStockCountSubmit(form) {
+    if (currentRole !== 'requester' || !supabaseClient) {
+        showToast('Esta conta não pode enviar contagens.', 'error');
+        return;
+    }
+    const inputs = [...form.querySelectorAll('[name="countQuantity"]')];
+    const items = inputs.map((input) => ({
+        productId: input.dataset.product,
+        quantity: Number(input.value)
+    }));
+    if (!requestCatalog.length || items.length !== requestCatalog.length
+        || items.some((item) => !requestCatalog.some((product) => product.product_id === item.productId)
+            || !Number.isFinite(item.quantity)
+            || item.quantity < 0
+            || item.quantity > 99999.99
+            || Number(item.quantity.toFixed(2)) !== item.quantity)) {
+        showToast('Confira a quantidade restante de todos os produtos.', 'error');
+        return;
+    }
+    try {
+        const { error } = await supabaseClient.rpc('create_stockroom_count_report', {
+            p_items: items
+        });
+        if (error) throw error;
+    } catch (error) {
+        console.error('Falha ao enviar contagem semanal:', error);
+        showToast(`Não foi possível enviar a contagem: ${error.message}`, 'error');
+        return;
+    }
+    try {
+        await refreshStockroomCounts();
+    } catch (error) {
+        console.error('Contagem enviada, mas não foi possível atualizar o histórico:', error);
+        showToast('Contagem enviada, mas não foi possível atualizar o histórico. Recarregue a página.', 'error');
+        return;
+    }
+    render();
+    showToast('Contagem enviada ao administrador.');
+}
+
+async function reviewStockroomCount(countId, decision) {
+    if (currentRole !== 'admin' || !supabaseClient || !['applied', 'rejected'].includes(decision)) {
+        showToast('Somente administradores podem revisar contagens.', 'error');
+        return;
+    }
+    const report = stockroomCounts.find((count) => count.id === countId && count.status === 'pending');
+    if (!report) {
+        showToast('Esta contagem já foi revisada ou não está disponível.', 'error');
+        return;
+    }
+    if (decision === 'applied' && stockroomCounts.some((count) => (
+        count.store_id === report.store_id
+        && count.status !== 'rejected'
+        && new Date(count.created_at).getTime() > new Date(report.created_at).getTime()
+    ))) {
+        showToast('Revise primeiro a contagem mais recente desta loja.', 'error');
+        return;
+    }
+    const storeName = storeById(report.store_id)?.name || 'esta loja';
+    const confirmation = decision === 'applied'
+        ? `Confirmar a contagem de ${storeName}? O saldo de cada produto da loja será atualizado conforme as quantidades informadas. O estoque central não será alterado.`
+        : `Marcar a contagem de ${storeName} como inválida? Ela não atualizará os saldos nem será usada no cálculo de consumo.`;
+    if (!window.confirm(confirmation)) return;
+    if (saveBlocked) {
+        showToast('A sincronização foi interrompida. Atualize a página antes de revisar contagens.', 'error');
+        return;
+    }
+
+    syncInProgress = true;
+    try {
+        const { data, error } = await supabaseClient.rpc('review_stockroom_count_report', {
+            p_count_id: countId,
+            p_decision: decision
+        });
+        if (error) throw error;
+        const result = Array.isArray(data) ? data[0] : data;
+        if (!result || !result.app_state || !Number.isFinite(Number(result.inventory_revision))) {
+            throw new Error('O banco não retornou o estado atualizado do estoque.');
+        }
+        const nextRevision = Number(result.inventory_revision);
+        if (result.count_status !== decision || !Number.isInteger(nextRevision) || nextRevision < 1) {
+            throw new Error('O banco retornou um resultado inesperado para a revisão.');
+        }
+        state = result.app_state;
+        sharedRevision = nextRevision;
+        lastRemoteState = copyState(state);
+        let cacheError = null;
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (error) {
+            cacheError = error;
+            console.error('Contagem revisada, mas o cache local não foi atualizado:', error);
+        }
+        report.status = result.count_status;
+        report.reviewed_at = new Date().toISOString();
+        render();
+        try {
+            await refreshStockroomCounts();
+        } catch (refreshError) {
+            console.error('Contagem revisada, mas não foi possível atualizar a lista:', refreshError);
+            showToast('Contagem revisada, mas não foi possível atualizar a lista. Recarregue a página.', 'error');
+            return;
+        }
+        render();
+        if (cacheError) {
+            showToast('Contagem revisada no Supabase, mas o cache deste navegador não foi atualizado. Recarregue a página.', 'error');
+        } else {
+            showToast(decision === 'applied'
+                ? 'Contagem confirmada e saldo da loja atualizado.'
+                : 'Contagem marcada como inválida.');
+        }
+    } catch (error) {
+        console.error('Falha ao revisar contagem semanal:', error);
+        showToast(`Não foi possível revisar a contagem: ${error.message}`, 'error');
+    } finally {
+        syncInProgress = false;
+    }
 }
 
 async function onRequestReviewSubmit(form, decision) {
@@ -1401,7 +1651,7 @@ function exportMovementsForPeriod(form) {
             return Number.isFinite(createdAt) && createdAt >= start.getTime() && createdAt <= end.getTime();
         })
         .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
-    const movementLabels = { recebimento: 'Recebimento', ajuste: 'Ajuste', separacao: 'Transferência' };
+    const movementLabels = { recebimento: 'Recebimento', ajuste: 'Ajuste', separacao: 'Transferência', contagem: 'Contagem semanal' };
     const rows = [['Data e hora', 'Tipo', 'Produto', 'Quantidade', 'Unidade', 'Origem', 'Destino', 'Detalhes', 'Transferência']];
     movements.forEach((movement) => {
         const product = productById(movement.productId);
@@ -1461,6 +1711,16 @@ async function handleClick(event) {
             console.error('Falha ao atualizar solicitações:', error);
             showToast(`Não foi possível atualizar os pedidos: ${error.message}`, 'error');
         }
+    } else if (action === 'refresh-counts') {
+        try {
+            await refreshStockroomCounts();
+            render();
+        } catch (error) {
+            console.error('Falha ao atualizar contagens:', error);
+            showToast(`Não foi possível atualizar as contagens: ${error.message}`, 'error');
+        }
+    } else if (action === 'review-stock-count') {
+        await reviewStockroomCount(button.dataset.count, button.dataset.decision);
     } else if (action === 'close-modal') closeModal();
     else if (action === 'export-stock') exportStock();
     else if (action === 'open-movement-export') openMovementExportModal();
@@ -1489,6 +1749,7 @@ document.addEventListener('submit', async (event) => {
     const handlers = {
         'transfer-form': onTransferSubmit,
         'stock-request-form': onStockRequestSubmit,
+        'stock-count-form': onStockCountSubmit,
         'product-form': onProductSubmit,
         'product-cost-form': onProductCostSubmit,
         'adjust-form': onAdjustmentSubmit,

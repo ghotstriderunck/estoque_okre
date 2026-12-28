@@ -8,10 +8,10 @@ estoque, e necessario conectar um projeto Supabase e publicar estes arquivos.
 1. Crie um projeto no [Supabase](https://supabase.com/dashboard).
 2. Abra **SQL Editor** no projeto, crie uma consulta, cole todo o conteúdo de
    `supabase-setup.sql` e execute. Se o projeto já usa a versão anterior,
-   execute o arquivo atualizado novamente para aplicar os perfis e as regras
-   das solicitações.
+   execute o arquivo atualizado novamente para aplicar os perfis, as regras
+   das solicitações e a tabela de contagens semanais.
    **Execute essa atualização antes de publicar a nova versão do site**; o
-   login passa a consultar os campos `role` e `store_id`.
+   login e os formulários passam a consultar esses recursos.
 3. Em **Project Settings > API Keys** (ou **Connect**), copie a **Project URL**
    e a chave **anon/public** ou **publishable**. Nunca use `service_role` nem
    `secret key` no navegador.
@@ -92,6 +92,21 @@ estoque, e necessario conectar um projeto Supabase e publicar estes arquivos.
   remover quantidades e aprovar, o que cria transferências como rascunhos; o
   saldo só é reservado quando o administrador inicia a separação. Também
   podem recusar o pedido e deixar uma observação para a loja.
+- Solicitantes também podem abrir **Enviar contagem semanal** e informar quanto
+  restou de cada produto na loja. O envio fica aguardando a conferência do
+  administrador e não altera o saldo; somente a confirmação atualiza os saldos
+  daquela loja. Cada loja só consulta os próprios envios.
+- Administradores veem as contagens em **Contagens semanais**. O consumo
+  estimado entre duas contagens confirmadas é calculado como saldo contado
+  anteriormente, mais recebimentos e ajustes registrados, menos o saldo contado
+  agora. Os ajustes gerados pela confirmação da própria contagem não entram na
+  fórmula. Perdas e diferenças não registradas separadamente podem aparecer
+  como consumo.
+- A primeira contagem de cada loja cria a referência inicial; a estimativa de
+  consumo começa a aparecer após a próxima contagem confirmada. Contagens
+  aguardando revisão ou marcadas como inválidas não entram no cálculo. Contagens
+  incluem todos os produtos do catálogo e aceitam frações de até duas casas
+  decimais para itens abertos.
 
 ## Primeira carga dos dados
 
