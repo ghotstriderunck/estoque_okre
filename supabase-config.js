@@ -4,5 +4,5 @@
 // Deixe os campos vazios para usar somente o armazenamento local do navegador.
 window.SUPABASE_CONFIG = {
     url: 'https://tnnnvswydhegkkuagcna.supabase.co',
-    anonKey: ''
+    anonKey: 'sb_publishable_Pbi_NmjdVF0_cz5-8vavXw_g1N2-YG2'
 };
