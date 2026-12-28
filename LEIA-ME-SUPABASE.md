@@ -7,32 +7,55 @@ estoque, e necessario conectar um projeto Supabase e publicar estes arquivos.
 
 1. Crie um projeto no [Supabase](https://supabase.com/dashboard).
 2. Abra **SQL Editor** no projeto, crie uma consulta, cole todo o conteúdo de
-   `supabase-setup.sql` e execute.
+   `supabase-setup.sql` e execute. Se o projeto já usa a versão anterior,
+   execute o arquivo atualizado novamente para aplicar os perfis e as regras
+   das solicitações.
+   **Execute essa atualização antes de publicar a nova versão do site**; o
+   login passa a consultar os campos `role` e `store_id`.
 3. Em **Project Settings > API Keys** (ou **Connect**), copie a **Project URL**
    e a chave **anon/public** ou **publishable**. Nunca use `service_role` nem
    `secret key` no navegador.
 4. Cole esses dois valores em `supabase-config.js`, nos campos `url` e
    `anonKey`.
 
-## 2. Criar os acessos da equipe
+## 2. Criar e atribuir os acessos
 
 1. No Supabase, abra **Authentication > Users > Add user** e crie as contas
-   com e-mail e senha. Crie todas as contas antes da consulta seguinte.
-2. No **SQL Editor**, execute a consulta abaixo trocando os e-mails pelos
-   usuários que podem acessar o estoque:
+   com e-mail e senha.
+2. No **SQL Editor**, conceda o perfil de administrador somente à sua conta.
+   Troque o endereço pelo e-mail exato cadastrado:
 
    ```sql
-   insert into public.stockroom_members (user_id)
-   select id
+   insert into public.stockroom_members (user_id, role, store_id)
+   select id, 'admin', null
    from auth.users
-   where lower(email) in ('admin@empresa.com', 'equipe@empresa.com')
-   on conflict (user_id) do nothing;
+   where lower(email) = lower('seu-email@empresa.com')
+   on conflict (user_id) do update
+   set role = excluded.role, store_id = excluded.store_id;
    ```
 
-3. Em **Authentication > URL Configuration**, adicione aos **Redirect URLs**
-   o endereço do site publicado e a URL local que o Live Server mostrar no
-   navegador, se também for usar o ambiente local. Configure o site publicado
-   como **Site URL**.
+   Para as pessoas que só vão pedir produtos, use o perfil `requester` e
+   associe cada conta à loja correspondente. Execute uma vez por loja,
+   trocando o e-mail:
+
+   ```sql
+   insert into public.stockroom_members (user_id, role, store_id)
+   select id, 'requester', 'centro'
+   from auth.users
+   where lower(email) = lower('pessoa@empresa.com')
+   on conflict (user_id) do update
+   set role = excluded.role, store_id = excluded.store_id;
+   ```
+
+   IDs de loja: `centro` = Botafogo, `norte` = Copacabana, `sul` = Ipanema e
+   `leste` = Leblon. Usuários já autorizados antes da atualização são mantidos
+   como administradores; execute a consulta de `requester` para cada pessoa que
+   deve deixar de editar o estoque.
+
+3. Em **Authentication > URL Configuration**, adicione aos endereços
+   permitidos `https://ghotstriderunck.github.io/estoque_okre/`. Inclua também
+   a URL local do Live Server se for usar localmente e configure o site
+   publicado como **Site URL**.
 
 ## 3. Publicar no GitHub Pages
 
@@ -42,27 +65,43 @@ estoque, e necessario conectar um projeto Supabase e publicar estes arquivos.
    ao site publicado.
 2. Faça commit e push pelo GitHub Desktop ou VS Code. O Pages publica os
    arquivos após o deploy terminar.
-3. Abra o endereço do Pages e entre com uma das contas que foram incluídas em
+3. Abra o endereço do Pages e entre com uma das contas incluídas em
    `stockroom_members`.
+
+## Pedidos de reposição das lojas
+
+- Contas com perfil `requester` veem apenas a tela de solicitações da loja
+  associada. Podem escolher um produto, informar a quantidade e acompanhar se
+  o pedido está aguardando análise, aprovado ou recusado.
+- Solicitantes não leem o saldo completo, custos, transferências ou dados de
+  outras lojas. Também não podem alterar estoque nem aprovar pedidos; essas
+  restrições são aplicadas no Supabase, não apenas escondidas na interface.
+- Administradores analisam os pedidos em **Solicitações**. Podem ajustar ou
+  remover quantidades e aprovar, o que cria transferências como rascunhos; o
+  saldo só é reservado quando o administrador inicia a separação. Também
+  podem recusar o pedido e deixar uma observação para a loja.
 
 ## Primeira carga dos dados
 
-O primeiro usuário autorizado que entrar será perguntado se quer iniciar o
+O primeiro administrador autorizado que entrar será perguntado se quer iniciar o
 estoque compartilhado com os produtos e saldos carregados naquele navegador.
 Confirme apenas no computador que contém os dados que devem ser compartilhados.
 Depois que o banco for inicializado, os outros usuários carregam o estado do
 Supabase; dados locais diferentes não substituem nem são mesclados
 automaticamente com o estoque compartilhado.
 
-As alterações de produto, saldo, transferências e recebimentos são enviadas ao
-Supabase. A tela atualiza mudanças feitas por outra sessão em até alguns
-segundos. Uma proteção de revisão impede que uma edição concorrente substitua
-silenciosamente o estado mais recente.
+As alterações administrativas de produto, saldo, transferências e recebimentos
+são enviadas ao Supabase. A tela atualiza mudanças feitas por outra sessão em
+até alguns segundos. Uma proteção de revisão impede que uma edição concorrente
+substitua silenciosamente o estado mais recente. Pedidos de reposição são
+salvos separadamente e não alteram o estoque até a aprovação do administrador.
 
 ## Segurança e funcionamento local
 
-- O script SQL limita o acesso a usuários autenticados que também constam em
-  `stockroom_members`; as tabelas têm RLS habilitado.
+- O script SQL limita o acesso a usuários autenticados cadastrados em
+  `stockroom_members`; as tabelas têm RLS habilitado. Apenas administradores
+  leem ou alteram o estoque completo; solicitantes acessam somente o catálogo
+  reduzido e os próprios pedidos.
 - A chave pública configurada no navegador não substitui as regras RLS. Não
   coloque uma chave `service_role` ou `secret key` no site.
 - Sem valores em `supabase-config.js`, o site permanece no modo local e grava

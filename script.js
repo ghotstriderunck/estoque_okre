@@ -18,6 +18,7 @@ const VIEW_LABELS = {
     stores: 'Lojas',
     'store-detail': 'Estoque da loja',
     transfers: 'Transferências',
+    requests: 'Solicitações',
     movements: 'Movimentações',
     reports: 'Relatórios'
 };
@@ -143,7 +144,12 @@ function normalizeProductCost(product) {
     return changed;
 }
 
-let state = loadState();
+function hasSupabaseConfig() {
+    const config = window.SUPABASE_CONFIG || {};
+    return Boolean(String(config.url || '').trim() && String(config.anonKey || '').trim());
+}
+
+let state = hasSupabaseConfig() ? createDemoState() : loadState();
 let currentView = 'dashboard';
 let searchTerm = '';
 let stockLocation = 'central';
@@ -159,6 +165,10 @@ let saveQueue = Promise.resolve();
 let saveBlocked = false;
 let syncInProgress = false;
 let syncTimer = null;
+let currentRole = 'admin';
+let requesterStoreId = '';
+let requestCatalog = [];
+let stockroomRequests = [];
 
 // Funções auxiliares usadas pelos renderizadores e pelas validações de estoque.
 const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -293,15 +303,25 @@ function showSharedWorkspace(email) {
     document.getElementById('app-shell').hidden = false;
     document.body.classList.add('shared-mode');
     document.getElementById('connection-pill').innerHTML = '<span></span> BANCO CONECTADO';
-    document.getElementById('data-mode-banner').innerHTML =
-        '<span>✓</span><div><strong>Estoque compartilhado:</strong> as alterações são salvas no Supabase e ficam disponíveis para os usuários autorizados.</div>';
-    document.getElementById('storage-note').innerHTML =
-        '<span class="note-icon">✓</span><div><strong>Banco compartilhado</strong><p>Dados visíveis para as contas autorizadas.</p></div>';
-    document.querySelector('.demo-caption').textContent = 'Estoque compartilhado · mudanças de outras sessões são atualizadas automaticamente.';
+    const requester = currentRole === 'requester';
+    document.body.classList.toggle('requester-mode', requester);
+    document.getElementById('data-mode-banner').innerHTML = requester
+        ? `<span>✓</span><div><strong>${escapeHTML(locationName(requesterStoreId))}:</strong> envie pedidos de reposição e acompanhe as respostas do administrador.</div>`
+        : '<span>✓</span><div><strong>Estoque compartilhado:</strong> as alterações são salvas no Supabase e ficam disponíveis para os usuários autorizados.</div>';
+    document.getElementById('storage-note').innerHTML = requester
+        ? `<span class="note-icon">✓</span><div><strong>Solicitante</strong><p>${escapeHTML(locationName(requesterStoreId))}</p></div>`
+        : '<span class="note-icon">✓</span><div><strong>Banco compartilhado</strong><p>Dados visíveis para as contas autorizadas.</p></div>';
+    const caption = document.querySelector('.demo-caption');
+    if (caption) caption.textContent = 'Estoque compartilhado · mudanças de outras sessões são atualizadas automaticamente.';
     document.getElementById('signout-button').hidden = false;
     document.querySelector('.reset-link').hidden = true;
+    const requestsLink = document.querySelector('.nav-link[data-view="requests"]');
+    requestsLink.hidden = false;
+    document.querySelectorAll('.navigation .nav-link').forEach((link) => {
+        link.hidden = requester && link !== requestsLink;
+    });
     const profile = document.querySelector('.profile > span:nth-child(2)');
-    profile.innerHTML = `<strong>Usuário autorizado</strong><small>${escapeHTML(email || 'Conta compartilhada')}</small>`;
+    profile.innerHTML = `<strong>${requester ? 'Solicitante' : 'Administrador'}</strong><small>${escapeHTML(email || 'Conta compartilhada')}</small>`;
     document.querySelector('.avatar').textContent = (email || 'U').trim().charAt(0).toUpperCase();
 }
 
@@ -343,13 +363,33 @@ function mergeCodeCatalog() {
 async function openSharedWorkspace(session) {
     const { data: membership, error: membershipError } = await supabaseClient
         .from('stockroom_members')
-        .select('user_id')
+        .select('user_id, role, store_id')
         .eq('user_id', session.user.id)
         .maybeSingle();
     if (membershipError) throw membershipError;
     if (!membership) {
         throw new Error('Esta conta ainda não tem permissão. Peça ao administrador para autorizar seu e-mail.');
     }
+    currentRole = membership.role;
+    requesterStoreId = membership.store_id || '';
+    if (currentRole === 'requester') {
+        if (!STORE_LIST.some((store) => store.id === requesterStoreId)) {
+            throw new Error('Esta conta solicitante não está vinculada a uma loja válida.');
+        }
+        state = createDemoState();
+        const { data: catalog, error: catalogError } = await supabaseClient.rpc('get_stockroom_request_catalog');
+        if (catalogError) throw catalogError;
+        requestCatalog = Array.isArray(catalog) ? catalog : [];
+        await refreshStockroomRequests();
+        currentView = 'requests';
+        render();
+        showSharedWorkspace(session.user?.email);
+        return;
+    }
+    if (currentRole !== 'admin') {
+        throw new Error('O perfil desta conta não é válido. Peça ao administrador para revisar seu acesso.');
+    }
+    requesterStoreId = '';
 
     const { data: existingState, error: readError } = await supabaseClient
         .from('stockroom_state')
@@ -363,6 +403,7 @@ async function openSharedWorkspace(session) {
         showAuthGate('O banco compartilhado ainda não foi inicializado. Entre novamente quando quiser escolher os dados iniciais.');
         return;
     }
+    if (!existingState) state = loadState();
 
     const { data, error } = await supabaseClient.rpc('initialize_stockroom_state', {
         p_initial_state: state
@@ -414,9 +455,16 @@ async function refreshSharedState() {
 }
 
 function showLocalWorkspace() {
+    currentRole = 'admin';
+    requesterStoreId = '';
+    document.body.classList.remove('requester-mode');
     document.getElementById('auth-gate').hidden = true;
     document.getElementById('app-shell').hidden = false;
     document.getElementById('signout-button').hidden = true;
+    document.querySelector('.nav-link[data-view="requests"]').hidden = true;
+    document.querySelectorAll('.navigation .nav-link').forEach((link) => {
+        if (link.dataset.view !== 'requests') link.hidden = false;
+    });
     document.querySelector('.reset-link').hidden = false;
     document.getElementById('connection-pill').innerHTML = '<span></span> MODO LOCAL';
     document.getElementById('data-mode-banner').innerHTML =
@@ -450,6 +498,12 @@ async function initializeApp() {
         if (event === 'SIGNED_OUT') {
             sharedReady = false;
             if (syncTimer) window.clearInterval(syncTimer);
+            currentRole = 'admin';
+            requesterStoreId = '';
+            requestCatalog = [];
+            stockroomRequests = [];
+            state = createDemoState();
+            localStorage.removeItem(STORAGE_KEY);
             showAuthGate('Você saiu do estoque compartilhado.');
         }
     });
@@ -517,6 +571,7 @@ function showToast(message, type = 'success') {
 
 function setView(view) {
     if (!VIEW_LABELS[view]) return;
+    if (currentRole === 'requester' && view !== 'requests') return;
     currentView = view;
     searchTerm = '';
     document.getElementById('global-search').value = '';
@@ -532,19 +587,31 @@ function render() {
     document.getElementById('breadcrumb-current').textContent = currentView === 'store-detail'
         ? (storeById(selectedStoreId)?.name || 'Estoque da loja')
         : VIEW_LABELS[currentView];
-    document.getElementById('pending-count').textContent = state.transfers
-        .filter((transfer) => ['draft', 'separating', 'shipped'].includes(transfer.status)).length;
+    document.getElementById('pending-count').textContent = currentRole === 'admin'
+        ? state.transfers.filter((transfer) => ['draft', 'separating', 'shipped'].includes(transfer.status)).length
+        : '';
+    const requestCount = document.getElementById('request-count');
+    if (requestCount) {
+        const pendingCount = stockroomRequests.filter((request) => request.status === 'pending').length;
+        requestCount.textContent = pendingCount;
+        requestCount.hidden = pendingCount === 0;
+    }
     renderView();
 }
 
 function renderView() {
     const view = document.getElementById('view');
+    if (currentRole === 'requester') {
+        view.innerHTML = renderRequests();
+        return;
+    }
     const renderers = {
         dashboard: renderDashboard,
         inventory: renderInventory,
         stores: renderStores,
         'store-detail': renderStoreDetail,
         transfers: renderTransfers,
+        requests: renderRequests,
         movements: renderMovements,
         reports: renderReports
     };
@@ -751,6 +818,101 @@ function renderTransfers() {
         <div class="table-footer"><span>As unidades em separação e enviadas ficam reservadas no estoque central.</span><span>Recebimentos podem registrar quantidade divergente.</span></div></section>`;
 }
 
+const REQUEST_STATUS_LABELS = {
+    pending: 'Aguardando análise',
+    approved: 'Aprovado · transferências criadas',
+    rejected: 'Recusado'
+};
+
+async function refreshStockroomRequests() {
+    if (!supabaseClient) return;
+    const { data, error } = await supabaseClient
+        .from('stockroom_requests')
+        .select('id, requester_email, store_id, items, note, status, approved_items, transfer_ids, review_note, created_at, reviewed_at')
+        .order('created_at', { ascending: false });
+    if (error) throw error;
+    stockroomRequests = Array.isArray(data) ? data : [];
+}
+
+function requestItemsSummary(items, catalog = state.products) {
+    if (!Array.isArray(items)) return '';
+    return items.map((item) => {
+        const product = catalog.find((candidate) => (
+            (candidate.id || candidate.product_id) === item.productId
+        ));
+        const name = product?.name || product?.product_name || 'Produto indisponível';
+        const unit = product?.unit ? ` ${product.unit}${Number(item.quantity) === 1 ? '' : 's'}` : '';
+        return `${formatNumber(Number(item.quantity))}${unit} · ${escapeHTML(name)}`;
+    }).join('<br>');
+}
+
+function renderRequests() {
+    if (!supabaseClient) {
+        return `${pageHeading('REPOSIÇÃO', 'Solicitações', 'Pedidos de produtos para reposição.', '')}
+            <section class="panel empty-state"><strong>Conecte o Supabase para usar solicitações compartilhadas.</strong></section>`;
+    }
+    if (currentRole === 'requester') {
+        const store = storeById(requesterStoreId);
+        const rows = stockroomRequests.length
+            ? stockroomRequests.map((request) => `<article class="request-card">
+                    <div class="request-card-heading"><strong>Pedido de ${escapeHTML(formatDate(request.created_at, true))}</strong><span class="request-status request-${escapeHTML(request.status)}">${REQUEST_STATUS_LABELS[request.status] || 'Status desconhecido'}</span></div>
+                    <div class="request-items">${requestItemsSummary(request.items, requestCatalog)}</div>
+                    ${request.note ? `<p class="request-note">${escapeHTML(request.note)}</p>` : ''}
+                    ${request.review_note ? `<p class="request-review-note"><strong>Resposta:</strong> ${escapeHTML(request.review_note)}</p>` : ''}
+                    ${request.transfer_ids?.length ? `<small class="muted">Transferências: ${request.transfer_ids.map(escapeHTML).join(', ')}</small>` : ''}
+                </article>`).join('')
+            : '<div class="empty-state compact"><strong>Você ainda não fez pedidos.</strong><p>Use o formulário para solicitar produtos ao administrador.</p></div>';
+        return `${pageHeading('REPOSIÇÃO', `Pedidos · ${store?.name || 'Loja'}`, 'Peça produtos ao administrador e acompanhe o andamento.', '')}
+            <section class="panel request-form-panel">
+                <div class="panel-heading"><div><h2>Novo pedido</h2><p>O estoque não muda até o administrador analisar e aprovar.</p></div></div>
+                ${requestCatalog.length ? `<form id="stock-request-form" class="request-form">
+                    <label>Produto<select name="productId" required><option value="">Selecione um produto</option>${requestCatalog.map((product) => `<option value="${escapeHTML(product.product_id)}">${escapeHTML(product.product_name)} · ${escapeHTML(product.unit)}</option>`).join('')}</select></label>
+                    <div class="form-grid"><label>Quantidade solicitada<input name="quantity" type="number" min="1" max="99999" step="1" required placeholder="Ex.: 5"></label><label>Observação <span class="optional">(opcional)</span><input name="note" maxlength="500" placeholder="Ex.: reposição para a semana"></label></div>
+                    <div class="modal-actions"><button class="button button-primary" type="submit">Enviar pedido</button></div>
+                </form>` : '<div class="empty-state compact"><strong>O catálogo ainda não está disponível.</strong><p>Peça ao administrador para conferir se o estoque compartilhado foi inicializado.</p></div>'}
+            </section>
+            <section class="request-list"><div class="panel-heading"><div><h2>Meus pedidos</h2><p>${stockroomRequests.length} pedidos registrados</p></div><button class="button button-outline button-small" data-action="refresh-requests">Atualizar</button></div>${rows}</section>`;
+    }
+
+    const filteredRequests = stockroomRequests.filter((request) => matchesSearch(
+        request.requester_email,
+        storeById(request.store_id)?.name,
+        request.note,
+        request.status,
+        ...(Array.isArray(request.items) ? request.items.map((item) => productById(item.productId)?.name) : [])
+    ));
+    const pendingCount = stockroomRequests.filter((request) => request.status === 'pending').length;
+    return `${pageHeading('REPOSIÇÃO', 'Solicitações', 'Analise os pedidos das lojas e aprove quantidades para criar transferências.', '<button class="button button-outline" data-action="refresh-requests">Atualizar pedidos</button>')}
+        <div class="request-summary"><strong>${pendingCount}</strong><span>aguardando análise</span><small>A aprovação cria transferências como rascunhos; o saldo só é reservado ao iniciar a separação.</small></div>
+        <section class="request-list">${filteredRequests.length ? filteredRequests.map((request) => `<article class="request-card">
+                <div class="request-card-heading"><div><strong>${escapeHTML(storeById(request.store_id)?.name || 'Loja')}</strong><small>${escapeHTML(request.requester_email)} · ${escapeHTML(formatDate(request.created_at, true))}</small></div><span class="request-status request-${escapeHTML(request.status)}">${REQUEST_STATUS_LABELS[request.status] || 'Status desconhecido'}</span></div>
+                <div class="request-items">${requestItemsSummary(request.items)}</div>
+                ${request.note ? `<p class="request-note">${escapeHTML(request.note)}</p>` : ''}
+                ${request.review_note ? `<p class="request-review-note"><strong>Observação da análise:</strong> ${escapeHTML(request.review_note)}</p>` : ''}
+                ${request.transfer_ids?.length ? `<small class="muted">Transferências criadas: ${request.transfer_ids.map(escapeHTML).join(', ')}</small>` : ''}
+                ${request.status === 'pending' ? `<div class="request-actions"><button class="button button-primary button-small" data-action="review-request" data-request="${escapeHTML(request.id)}">Analisar pedido</button></div>` : ''}
+            </article>`).join('') : '<div class="empty-state compact"><strong>Nenhum pedido encontrado.</strong><p>Quando uma loja enviar uma solicitação, ela aparecerá aqui.</p></div>'}</section>`;
+}
+
+function openRequestReviewModal(requestId) {
+    const request = stockroomRequests.find((item) => item.id === requestId && item.status === 'pending');
+    if (!request) return;
+    const store = storeById(request.store_id);
+    const requestedItems = Array.isArray(request.items) ? request.items : [];
+    openModal('Analisar pedido', `<form id="request-review-form" class="modal-form">
+        <p class="modal-intro"><strong>${escapeHTML(store?.name || 'Loja')}</strong> · pedido de ${escapeHTML(request.requester_email)}. Reduza a quantidade para ajustar ou use zero para não aprovar aquele produto.</p>
+        <input type="hidden" name="requestId" value="${escapeHTML(request.id)}">
+        <div class="request-review-items">${requestedItems.map((item, index) => {
+            const product = productById(item.productId);
+            return `<label>${escapeHTML(product?.name || 'Produto indisponível')} · pediu ${formatNumber(Number(item.quantity))}
+                <input name="approvedQuantity" data-product="${escapeHTML(item.productId)}" type="number" min="0" max="${Number(item.quantity)}" step="1" value="${Number(item.quantity)}" aria-label="Quantidade aprovada para ${escapeHTML(product?.name || 'produto')}"></label>`;
+        }).join('')}</div>
+        ${request.note ? `<div class="form-hint">Observação da loja: ${escapeHTML(request.note)}</div>` : ''}
+        <label>Observação da análise <span class="optional">(opcional)</span><input name="reviewNote" maxlength="500" placeholder="Ex.: quantidade ajustada conforme o saldo"></label>
+        <div class="modal-actions request-review-actions"><button type="submit" name="decision" value="rejected" class="button button-outline danger-button">Recusar pedido</button><button type="submit" name="decision" value="approved" class="button button-primary">Aprovar e criar transferência</button></div>
+    </form>`);
+}
+
 function renderMovements() {
     const movements = state.movements.filter((movement) => {
         const product = productById(movement.productId);
@@ -916,6 +1078,84 @@ async function onTransferSubmit(form) {
     closeModal();
     render();
     showToast(`${transfer.id} criada como rascunho.`);
+}
+
+async function onStockRequestSubmit(form) {
+    if (currentRole !== 'requester' || !supabaseClient) {
+        showToast('Esta conta não pode enviar solicitações.', 'error');
+        return;
+    }
+    const data = new FormData(form);
+    const productId = String(data.get('productId') || '');
+    const quantity = Number(data.get('quantity'));
+    const note = String(data.get('note') || '').trim();
+    if (!requestCatalog.some((product) => product.product_id === productId)
+        || !Number.isInteger(quantity) || quantity < 1 || quantity > 99999 || note.length > 500) {
+        showToast('Confira o produto, a quantidade e a observação.', 'error');
+        return;
+    }
+    try {
+        const { error } = await supabaseClient.rpc('create_stockroom_request', {
+            p_items: [{ productId, quantity }],
+            p_note: note
+        });
+        if (error) throw error;
+    } catch (error) {
+        console.error('Falha ao enviar pedido de reposição:', error);
+        showToast(`Não foi possível enviar o pedido: ${error.message}`, 'error');
+        return;
+    }
+    try {
+        await refreshStockroomRequests();
+    } catch (error) {
+        console.error('Pedido enviado, mas não foi possível atualizar a lista:', error);
+        showToast('Pedido enviado, mas não foi possível atualizar a lista. Recarregue a página.', 'error');
+        return;
+    }
+    render();
+    showToast('Pedido enviado ao administrador.');
+}
+
+async function onRequestReviewSubmit(form, decision) {
+    if (currentRole !== 'admin' || !supabaseClient || !['approved', 'rejected'].includes(decision)) {
+        showToast('Esta conta não pode analisar solicitações.', 'error');
+        return;
+    }
+    const data = new FormData(form);
+    const requestId = String(data.get('requestId') || '');
+    const approvedItems = decision === 'approved'
+        ? [...form.querySelectorAll('[name="approvedQuantity"]')]
+            .map((input) => ({ productId: input.dataset.product, quantity: Number(input.value) }))
+            .filter((item) => Number.isInteger(item.quantity) && item.quantity > 0)
+        : [];
+    if (decision === 'approved' && approvedItems.length === 0) {
+        showToast('Informe ao menos um produto com quantidade aprovada maior que zero.', 'error');
+        return;
+    }
+    const { error } = await supabaseClient.rpc('review_stockroom_request', {
+        p_request_id: requestId,
+        p_decision: decision,
+        p_approved_items: approvedItems,
+        p_review_note: String(data.get('reviewNote') || '').trim()
+    });
+    if (error) {
+        console.error('Falha ao analisar pedido de reposição:', error);
+        showToast(`Não foi possível analisar o pedido: ${error.message}`, 'error');
+        return;
+    }
+
+    closeModal();
+    try {
+        if (decision === 'approved') await refreshSharedState();
+        await refreshStockroomRequests();
+        render();
+        showToast(decision === 'approved'
+            ? 'Pedido aprovado e transferências criadas como rascunhos.'
+            : 'Pedido recusado e solicitante atualizado.');
+    } catch (error) {
+        console.error('Pedido analisado, mas a tela não pôde ser atualizada:', error);
+        showToast('Pedido analisado. Atualize a tela para carregar os dados mais recentes.', 'error');
+    }
 }
 
 // Valida campos do produto, impede nomes duplicados e registra o saldo inicial no estoque central.
@@ -1174,6 +1414,16 @@ async function handleClick(event) {
     else if (action === 'open-receive') {
         const transfer = state.transfers.find((item) => item.id === button.dataset.transfer);
         if (transfer) openReceiveModal(transfer);
+    } else if (action === 'review-request') {
+        openRequestReviewModal(button.dataset.request);
+    } else if (action === 'refresh-requests') {
+        try {
+            await refreshStockroomRequests();
+            render();
+        } catch (error) {
+            console.error('Falha ao atualizar solicitações:', error);
+            showToast(`Não foi possível atualizar os pedidos: ${error.message}`, 'error');
+        }
     } else if (action === 'close-modal') closeModal();
     else if (action === 'export-stock') exportStock();
     else if (action === 'open-movement-export') openMovementExportModal();
@@ -1201,6 +1451,7 @@ document.addEventListener('submit', async (event) => {
     }
     const handlers = {
         'transfer-form': onTransferSubmit,
+        'stock-request-form': onStockRequestSubmit,
         'product-form': onProductSubmit,
         'product-cost-form': onProductCostSubmit,
         'adjust-form': onAdjustmentSubmit,
@@ -1208,6 +1459,11 @@ document.addEventListener('submit', async (event) => {
         'movement-export-form': exportMovementsForPeriod
     };
     const handler = handlers[event.target.id];
+    if (event.target.id === 'request-review-form') {
+        event.preventDefault();
+        await onRequestReviewSubmit(event.target, event.submitter?.value);
+        return;
+    }
     if (!handler) return;
     event.preventDefault();
     await handler(event.target);
