@@ -779,16 +779,18 @@ function filteredTransfers() {
 }
 
 function transferActions(transfer) {
+    const canDelete = ['draft', 'cancelled'].includes(transfer.status);
+    const deleteButton = `<button class="button button-small button-outline danger-button" ${canDelete ? '' : 'disabled title="Só é possível excluir rascunhos ou transferências canceladas."'} data-action="delete-transfer" data-transfer="${escapeHTML(transfer.id)}">Excluir</button>`;
     if (transfer.status === 'draft') {
-        return `<button class="button button-small button-soft" data-action="advance-transfer" data-transfer="${escapeHTML(transfer.id)}">Iniciar separação</button><button class="icon-button danger-icon" title="Cancelar" aria-label="Cancelar ${escapeHTML(transfer.id)}" data-action="cancel-transfer" data-transfer="${escapeHTML(transfer.id)}">×</button>`;
+        return `<button class="button button-small button-soft" data-action="advance-transfer" data-transfer="${escapeHTML(transfer.id)}">Iniciar separação</button><button class="icon-button danger-icon" title="Cancelar" aria-label="Cancelar ${escapeHTML(transfer.id)}" data-action="cancel-transfer" data-transfer="${escapeHTML(transfer.id)}">×</button>${deleteButton}`;
     }
     if (transfer.status === 'separating') {
-        return `<button class="button button-small button-primary" data-action="advance-transfer" data-transfer="${escapeHTML(transfer.id)}">Marcar como enviada</button><button class="icon-button danger-icon" title="Cancelar" aria-label="Cancelar ${escapeHTML(transfer.id)}" data-action="cancel-transfer" data-transfer="${escapeHTML(transfer.id)}">×</button>`;
+        return `<button class="button button-small button-primary" data-action="advance-transfer" data-transfer="${escapeHTML(transfer.id)}">Marcar como enviada</button><button class="icon-button danger-icon" title="Cancelar" aria-label="Cancelar ${escapeHTML(transfer.id)}" data-action="cancel-transfer" data-transfer="${escapeHTML(transfer.id)}">×</button>${deleteButton}`;
     }
     if (transfer.status === 'shipped') {
-        return `<button class="button button-small button-primary" data-action="open-receive" data-transfer="${escapeHTML(transfer.id)}">Confirmar recebimento</button>`;
+        return `<button class="button button-small button-primary" data-action="open-receive" data-transfer="${escapeHTML(transfer.id)}">Confirmar recebimento</button>${deleteButton}`;
     }
-    return '<span class="muted">—</span>';
+    return deleteButton;
 }
 
 function transferRows(transfers) {
@@ -923,11 +925,11 @@ function renderMovements() {
     return `
         ${pageHeading('RASTREABILIDADE', 'Movimentações', 'Histórico de entradas, ajustes e transferências de estoque.')}
         <section class="panel table-panel"><div class="panel-heading table-heading"><div><h2>Histórico de estoque</h2><p>${movements.length} registros · mais recentes primeiro</p></div><div class="filter-row"><label class="sr-only" for="movement-filter">Filtrar movimentações</label><select id="movement-filter"><option value="all" ${movementTypeFilter === 'all' ? 'selected' : ''}>Todos os tipos</option><option value="recebimento" ${movementTypeFilter === 'recebimento' ? 'selected' : ''}>Recebimentos</option><option value="ajuste" ${movementTypeFilter === 'ajuste' ? 'selected' : ''}>Ajustes</option><option value="separacao" ${movementTypeFilter === 'separacao' ? 'selected' : ''}>Transferências</option></select></div></div>
-        <div class="table-wrap"><table class="data-table"><thead><tr><th>Data e hora</th><th>Tipo</th><th>Produto</th><th>Quantidade</th><th>Origem</th><th>Destino</th><th>Detalhes</th></tr></thead><tbody>${movements.length ? movements.map((movement) => {
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Data e hora</th><th>Tipo</th><th>Produto</th><th>Quantidade</th><th>Origem</th><th>Destino</th><th>Detalhes</th><th>Ações</th></tr></thead><tbody>${movements.length ? movements.map((movement) => {
             const product = productById(movement.productId);
             const quantity = Number(movement.quantity);
-            return `<tr><td>${formatDate(movement.createdAt, true)}</td><td><span class="movement-type movement-${escapeHTML(movement.type)}">${movementLabel[movement.type] || escapeHTML(movement.type)}</span></td><td><strong>${escapeHTML(product?.name || 'Produto removido')}</strong></td><td><strong class="${quantity < 0 ? 'quantity-low' : ''}">${quantity > 0 ? '+' : ''}${formatNumber(quantity)}</strong> <span class="muted">${escapeHTML(product?.unit || 'un.')}</span></td><td>${escapeHTML(movement.from || '—')}</td><td>${escapeHTML(movement.to || '—')}</td><td>${escapeHTML(movement.note || '—')}${movement.transferId ? `<small class="cell-subtitle">${escapeHTML(movement.transferId)}</small>` : ''}</td></tr>`;
-        }).join('') : '<tr><td colspan="7" class="table-empty">Nenhuma movimentação encontrada.</td></tr>'}</tbody></table></div></section>`;
+            return `<tr><td>${formatDate(movement.createdAt, true)}</td><td><span class="movement-type movement-${escapeHTML(movement.type)}">${movementLabel[movement.type] || escapeHTML(movement.type)}</span></td><td><strong>${escapeHTML(product?.name || 'Produto removido')}</strong></td><td><strong class="${quantity < 0 ? 'quantity-low' : ''}">${quantity > 0 ? '+' : ''}${formatNumber(quantity)}</strong> <span class="muted">${escapeHTML(product?.unit || 'un.')}</span></td><td>${escapeHTML(movement.from || '—')}</td><td>${escapeHTML(movement.to || '—')}</td><td>${escapeHTML(movement.note || '—')}${movement.transferId ? `<small class="cell-subtitle">${escapeHTML(movement.transferId)}</small>` : ''}</td><td><button class="button button-small button-outline danger-button" data-action="delete-movement" data-movement="${escapeHTML(movement.id)}">Excluir</button></td></tr>`;
+        }).join('') : '<tr><td colspan="8" class="table-empty">Nenhuma movimentação encontrada.</td></tr>'}</tbody></table></div></section>`;
 }
 
 function stockValueCell(product, location) {
@@ -1269,6 +1271,39 @@ async function cancelTransfer(id) {
     showToast(`${transfer.id} cancelada. O saldo reservado foi liberado.`);
 }
 
+async function deleteTransfer(id) {
+    if (currentRole !== 'admin') {
+        showToast('Somente administradores podem excluir transferências.', 'error');
+        return;
+    }
+    const transferIndex = state.transfers.findIndex((item) => item.id === id);
+    if (transferIndex < 0) return;
+    const transfer = state.transfers[transferIndex];
+    if (!['draft', 'cancelled'].includes(transfer.status)) {
+        showToast('Só é possível excluir rascunhos ou transferências canceladas.', 'error');
+        return;
+    }
+    if (!window.confirm(`Excluir a transferência ${transfer.id}? O saldo não será alterado e o histórico de movimentações será mantido.`)) return;
+    state.transfers.splice(transferIndex, 1);
+    if (!await persist()) return;
+    render();
+    showToast(`${transfer.id} excluída.`);
+}
+
+async function deleteMovement(id) {
+    if (currentRole !== 'admin') {
+        showToast('Somente administradores podem excluir movimentações.', 'error');
+        return;
+    }
+    const movementIndex = state.movements.findIndex((item) => item.id === id);
+    if (movementIndex < 0) return;
+    if (!window.confirm('Excluir esta linha do histórico? O saldo do estoque não será alterado.')) return;
+    state.movements.splice(movementIndex, 1);
+    if (!await persist()) return;
+    render();
+    showToast('Movimentação excluída do histórico.');
+}
+
 async function onReceiveSubmit(form) {
     const data = new FormData(form);
     const transfer = state.transfers.find((item) => item.id === data.get('transferId'));
@@ -1411,6 +1446,8 @@ async function handleClick(event) {
         setView('store-detail');
     } else if (action === 'advance-transfer') await advanceTransfer(button.dataset.transfer);
     else if (action === 'cancel-transfer') await cancelTransfer(button.dataset.transfer);
+    else if (action === 'delete-transfer') await deleteTransfer(button.dataset.transfer);
+    else if (action === 'delete-movement') await deleteMovement(button.dataset.movement);
     else if (action === 'open-receive') {
         const transfer = state.transfers.find((item) => item.id === button.dataset.transfer);
         if (transfer) openReceiveModal(transfer);
