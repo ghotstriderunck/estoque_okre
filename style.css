@@ -287,6 +287,12 @@ h1, h2, p { margin-top: 0; }
 .request-summary small { color: #8994a5; flex-basis: 100%; font-size: 9px; }
 .request-list { display: grid; gap: 10px; }
 .request-list > .panel-heading { margin: 6px 0 0; }
+.request-store-groups { display: grid; gap: 14px; }
+.request-store-group { overflow: hidden; padding: 0; }
+.request-store-heading { background: #f8faff; border-bottom: 1px solid #ebeff4; padding: 13px 16px; }
+.request-store-heading h2 { color: #354155; font-size: 12px; margin: 0; }
+.request-store-heading p { color: #8994a5; font-size: 9px; margin: 4px 0 0; }
+.request-store-orders { display: grid; gap: 10px; padding: 12px; }
 .request-card { background: #fff; border: 1px solid #ebeff4; border-radius: 8px; display: grid; gap: 10px; padding: 14px 16px; }
 .request-card-heading { align-items: flex-start; display: flex; gap: 12px; justify-content: space-between; }
 .request-card-heading strong, .request-card-heading small { display: block; }

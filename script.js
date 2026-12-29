@@ -839,16 +839,33 @@ function renderRequests() {
         ...(Array.isArray(request.items) ? request.items.map((item) => productById(item.productId)?.name) : [])
     ));
     const pendingCount = stockroomRequests.filter((request) => request.status === 'pending').length;
+    const requestGroups = state.stores
+        .map((store) => ({
+            store,
+            requests: filteredRequests.filter((request) => request.store_id === store.id)
+        }))
+        .filter((group) => group.requests.length);
+    const unassignedRequests = filteredRequests.filter((request) => !storeById(request.store_id));
+    if (unassignedRequests.length) {
+        requestGroups.push({ store: null, requests: unassignedRequests });
+    }
     return `${pageHeading('REPOSIÇÃO', 'Solicitações', 'Analise os pedidos das lojas e aprove quantidades para criar transferências.', '<button class="button button-outline" data-action="refresh-requests">Atualizar pedidos</button>')}
         <div class="request-summary"><strong>${pendingCount}</strong><span>aguardando análise</span><small>A aprovação cria transferências como rascunhos; o saldo só é reservado ao iniciar a separação.</small></div>
-        <section class="request-list">${filteredRequests.length ? filteredRequests.map((request) => `<article class="request-card">
-                <div class="request-card-heading"><div><strong>${escapeHTML(storeById(request.store_id)?.name || 'Loja')}</strong><small>${escapeHTML(request.requester_email)} · ${escapeHTML(formatDate(request.created_at, true))}</small></div><span class="request-status request-${escapeHTML(request.status)}">${REQUEST_STATUS_LABELS[request.status] || 'Status desconhecido'}</span></div>
-                <div class="request-items">${requestItemsSummary(request.items)}</div>
-                ${request.note ? `<p class="request-note">${escapeHTML(request.note)}</p>` : ''}
-                ${request.review_note ? `<p class="request-review-note"><strong>Observação da análise:</strong> ${escapeHTML(request.review_note)}</p>` : ''}
-                ${request.transfer_ids?.length ? `<small class="muted">Transferências criadas: ${request.transfer_ids.map(escapeHTML).join(', ')}</small>` : ''}
-                ${request.status === 'pending' ? `<div class="request-actions"><button class="button button-primary button-small" data-action="review-request" data-request="${escapeHTML(request.id)}">Analisar pedido</button></div>` : ''}
-            </article>`).join('') : '<div class="empty-state compact"><strong>Nenhum pedido encontrado.</strong><p>Quando uma loja enviar uma solicitação, ela aparecerá aqui.</p></div>'}</section>`;
+        <section class="request-store-groups">${requestGroups.length ? requestGroups.map(({ store, requests }) => {
+            const storePendingCount = requests.filter((request) => request.status === 'pending').length;
+            const storeSummary = `${requests.length} ${requests.length === 1 ? 'pedido' : 'pedidos'} · ${storePendingCount} aguardando análise`;
+            return `<section class="panel request-store-group">
+                <div class="request-store-heading"><div><h2>${escapeHTML(store?.name || 'Loja não identificada')}</h2><p>${storeSummary}</p></div></div>
+                <div class="request-store-orders">${requests.map((request) => `<article class="request-card">
+                    <div class="request-card-heading"><div><strong>${escapeHTML(request.requester_email)}</strong><small>${escapeHTML(formatDate(request.created_at, true))}</small></div><span class="request-status request-${escapeHTML(request.status)}">${REQUEST_STATUS_LABELS[request.status] || 'Status desconhecido'}</span></div>
+                    <div class="request-items">${requestItemsSummary(request.items)}</div>
+                    ${request.note ? `<p class="request-note">${escapeHTML(request.note)}</p>` : ''}
+                    ${request.review_note ? `<p class="request-review-note"><strong>Observação da análise:</strong> ${escapeHTML(request.review_note)}</p>` : ''}
+                    ${request.transfer_ids?.length ? `<small class="muted">Transferências criadas: ${request.transfer_ids.map(escapeHTML).join(', ')}</small>` : ''}
+                    ${request.status === 'pending' ? `<div class="request-actions"><button class="button button-primary button-small" data-action="review-request" data-request="${escapeHTML(request.id)}">Analisar pedido</button></div>` : ''}
+                </article>`).join('')}</div>
+            </section>`;
+        }).join('') : '<div class="empty-state compact"><strong>Nenhum pedido encontrado.</strong><p>Quando uma loja enviar uma solicitação, ela aparecerá aqui.</p></div>'}</section>`;
 }
 
 function openRequestReviewModal(requestId) {
