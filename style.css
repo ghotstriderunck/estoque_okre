@@ -329,6 +329,12 @@ h1, h2, p { margin-top: 0; }
 .stock-count-table { min-width: 620px; }
 .stock-count-table th, .stock-count-table td { font-size: 9px; }
 .stock-count-actions { gap: 7px; margin-top: 12px; }
+.consumption-panel { margin-top: 14px; }
+.consumption-filters { flex-wrap: wrap; padding: 0 18px 12px; }
+.consumption-filters label { color: #59667a; font-size: 10px; font-weight: 600; }
+.consumption-period-note { color: #8994a5; font-size: 9px; line-height: 1.5; margin: 0; padding: 0 18px 12px; }
+.consumption-panel > .consumption-period-note:last-child { padding-top: 12px; }
+.consumption-table { min-width: 520px; }
 .report-table { min-width: 1250px; }
 .report-note { align-items: flex-start; background: #f0f4ff; border-radius: 7px; color: #7080a2; display: flex; font-size: 9px; gap: 9px; margin-top: 14px; padding: 12px 14px; }
 .report-note > span { align-items: center; border: 1px solid #9aabd4; border-radius: 50%; display: inline-flex; flex: 0 0 16px; font-size: 9px; height: 16px; justify-content: center; }

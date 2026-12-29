@@ -88,6 +88,8 @@ let selectedStoreId = STORE_LIST[0].id;
 let transferStatusFilter = 'all';
 let transferStoreFilter = 'all';
 let movementTypeFilter = 'all';
+let consumptionStoreId = '';
+let consumptionCountId = '';
 let supabaseClient = null;
 let sharedReady = false;
 let sharedRevision = 0;
@@ -901,7 +903,7 @@ function previousCountFor(report) {
 
 function countConsumptionDetails(report, previous, item) {
     if (!previous || report.status !== 'applied') return null;
-    const previousItem = previous.items.find((candidate) => candidate.productId === item.productId);
+    const previousItem = Array.isArray(previous.items) && previous.items.find((candidate) => candidate.productId === item.productId);
     if (!previousItem) return null;
     const start = new Date(previous.created_at).getTime();
     const end = new Date(report.created_at).getTime();
@@ -920,6 +922,56 @@ function countConsumptionDetails(report, previous, item) {
     });
     const consumption = Number(previousItem.quantity) + received + adjustments - Number(item.quantity);
     return { received, adjustments, consumption };
+}
+
+function renderStoreConsumption() {
+    const stores = state.stores;
+    const periodsForStore = (storeId) => stockroomCounts
+        .filter((report) => report.store_id === storeId && report.status === 'applied' && previousCountFor(report))
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    const store = stores.find((candidate) => candidate.id === consumptionStoreId)
+        || stores.find((candidate) => periodsForStore(candidate.id).length)
+        || stores[0];
+    if (!store) return '';
+
+    const periods = periodsForStore(store.id);
+    const report = periods.find((candidate) => candidate.id === consumptionCountId) || periods[0];
+    const previous = report && previousCountFor(report);
+    const earlier = previous && previousCountFor(previous);
+    const periodDate = (value) => new Intl.DateTimeFormat('pt-BR', {
+        day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    }).format(new Date(value));
+    const periodLabel = (start, end) => `${periodDate(start.created_at)} a ${periodDate(end.created_at)}`;
+    const consumptionText = (details, unit) => {
+        if (!details) return 'Sem dados';
+        const quantity = Number(details.consumption.toFixed(2));
+        if (quantity < 0) return `0 ${escapeHTML(unit)} · saldo aumentou ${formatNumber(Math.abs(quantity))}`;
+        return `${formatNumber(quantity)} ${escapeHTML(unit)}`;
+    };
+    const rows = report && Array.isArray(report.items) ? report.items.filter((item) => {
+        const product = productById(item.productId);
+        return matchesSearch(store.name, product?.name);
+    }).map((item) => {
+        const product = productById(item.productId);
+        const unit = product?.unit || 'un.';
+        const previousItem = Array.isArray(previous.items)
+            ? previous.items.find((candidate) => candidate.productId === item.productId)
+            : null;
+        const currentDetails = countConsumptionDetails(report, previous, item);
+        const previousDetails = previousItem && earlier ? countConsumptionDetails(previous, earlier, previousItem) : null;
+        return `<tr><td><strong>${escapeHTML(product?.name || 'Produto removido')}</strong></td><td>${consumptionText(currentDetails, unit)}</td><td>${consumptionText(previousDetails, unit)}</td></tr>`;
+    }).join('') : '';
+
+    return `<section class="panel table-panel consumption-panel">
+        <div class="panel-heading table-heading"><div><h2>Consumo por loja</h2><p>Consumo estimado entre contagens confirmadas. Perdas não registradas podem estar incluídas.</p></div></div>
+        <div class="filter-row consumption-filters">
+            <label for="consumption-store">Loja</label><select id="consumption-store">${stores.map((candidate) => `<option value="${escapeHTML(candidate.id)}" ${candidate.id === store.id ? 'selected' : ''}>${escapeHTML(candidate.name)}</option>`).join('')}</select>
+            <label for="consumption-period">Período</label><select id="consumption-period" ${periods.length ? '' : 'disabled'}>${periods.length ? periods.map((candidate) => `<option value="${escapeHTML(candidate.id)}" ${candidate.id === report.id ? 'selected' : ''}>${escapeHTML(periodLabel(previousCountFor(candidate), candidate))}</option>`).join('') : '<option>Sem período disponível</option>'}</select>
+        </div>
+        ${report ? `<p class="consumption-period-note">Período anterior: ${earlier ? escapeHTML(periodLabel(earlier, previous)) : 'não disponível'}. Os períodos podem ter durações diferentes.</p>
+        <div class="table-wrap"><table class="data-table consumption-table"><thead><tr><th>Produto</th><th>Período selecionado</th><th>Período anterior</th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="table-empty">Nenhum produto encontrado.</td></tr>'}</tbody></table></div>` : '<div class="empty-state compact"><strong>Ainda não há consumo para esta loja.</strong><p>São necessárias duas contagens confirmadas para calcular o primeiro período.</p></div>'}
+        ${stockroomCounts.length >= 100 ? '<p class="consumption-period-note">São consideradas as 100 contagens mais recentes carregadas; períodos mais antigos podem não estar disponíveis.</p>' : ''}
+    </section>`;
 }
 
 function renderCounts() {
@@ -980,7 +1032,8 @@ function renderCounts() {
                         ? `<p class="stock-count-period">Consumo desde a contagem de ${escapeHTML(formatDate(previous.created_at, true))}</p>`
                         : '<p class="stock-count-period">Primeira contagem válida desta loja; o consumo estimado aparecerá após a próxima contagem aprovada.</p>';
             return `<article class="panel stock-count-report"><div class="panel-heading table-heading"><div><h2>${escapeHTML(store?.name || 'Loja')}</h2><p>Enviada por ${escapeHTML(report.requester_email)} · ${escapeHTML(formatDate(report.created_at, true))}</p></div><span class="request-status ${statusClass}">${STOCK_COUNT_STATUS_LABELS[report.status] || 'Status desconhecido'} · ${items.length} produtos</span></div>${periodNote}<div class="table-wrap"><table class="data-table stock-count-table"><thead><tr><th>Produto</th><th>Contado</th><th>Recebido</th><th>Ajuste</th><th>Consumo estimado</th></tr></thead><tbody>${rows}</tbody></table></div>${actions}</article>`;
-        }).join('') : '<div class="empty-state compact"><strong>Nenhuma contagem encontrada.</strong><p>As contagens enviadas pelas lojas aparecerão aqui.</p></div>'}</section>`;
+        }).join('') : '<div class="empty-state compact"><strong>Nenhuma contagem encontrada.</strong><p>As contagens enviadas pelas lojas aparecerão aqui.</p></div>'}</section>
+        ${renderStoreConsumption()}`;
 }
 
 function renderMovements() {
@@ -1716,6 +1769,13 @@ document.addEventListener('change', (event) => {
         renderView();
     } else if (event.target.id === 'movement-filter') {
         movementTypeFilter = event.target.value;
+        renderView();
+    } else if (event.target.id === 'consumption-store') {
+        consumptionStoreId = event.target.value;
+        consumptionCountId = '';
+        renderView();
+    } else if (event.target.id === 'consumption-period') {
+        consumptionCountId = event.target.value;
         renderView();
     }
 });

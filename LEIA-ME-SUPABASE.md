@@ -107,6 +107,11 @@ estoque, e necessario conectar um projeto Supabase e publicar estes arquivos.
   aguardando revisão ou marcadas como inválidas não entram no cálculo. Contagens
   incluem todos os produtos do catálogo e aceitam frações de até duas casas
   decimais para itens abertos.
+- Em **Contagens semanais**, a seção **Consumo por loja** permite escolher uma
+  loja e o período entre duas contagens confirmadas, comparando cada produto com
+  o período anterior quando disponível. Os períodos podem ter durações
+  diferentes. A consulta considera as 100 contagens mais recentes carregadas,
+  e não altera os saldos.
 
 ## Primeira carga dos dados
 
