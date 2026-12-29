@@ -57,9 +57,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .note-icon { align-items: center; border: 1px solid #607398; border-radius: 50%; color: #b7c5e1; display: flex; flex: 0 0 16px; font-size: 10px; height: 16px; justify-content: center; margin-top: 1px; }
 .sidebar-note strong { color: #e4e9f2; display: block; font-size: 10px; }
 .sidebar-note p { color: #9aa8be; font-size: 9px; line-height: 1.5; margin: 5px 0 0; }
-.reset-link { background: none; border: 0; color: #9eacc2; font-size: 10px; margin: 0 0 13px 8px; padding: 4px; }
-.reset-link:hover { color: white; }
-.reset-link span { font-size: 14px; margin-right: 4px; }
 .profile { align-items: center; border-top: 1px solid #293448; display: flex; gap: 9px; padding: 14px 5px 0; }
 .avatar { align-items: center; background: #33425d; border-radius: 50%; color: #dce5f7; display: flex; font-size: 10px; font-weight: 700; height: 31px; justify-content: center; width: 31px; }
 .profile strong, .profile small { display: block; }
@@ -189,7 +186,7 @@ h1, h2, p { margin-top: 0; }
 .empty-state strong { color: #526074; font-size: 11px; }
 .empty-state p { font-size: 9px; margin: 6px 0 0; }
 .empty-state.compact { min-height: 130px; }
-.demo-caption { color: #a7afbc; font-size: 9px; margin: 10px 0 0; text-align: right; }
+.inventory-caption { color: #a7afbc; font-size: 9px; margin: 10px 0 0; text-align: right; }
 
 /* Seletores de localização, tabelas de estoque e estados de baixo estoque. */
 .inventory-summary { align-items: center; background: #fff; border: 1px solid #ebeff4; border-radius: 9px; display: flex; gap: 26px; margin-bottom: 16px; padding: 13px 16px; }
@@ -277,7 +274,7 @@ h1, h2, p { margin-top: 0; }
 .report-highlight p { color: #9aa4b2; font-size: 9px; margin: 0 0 0 auto; }
 .report-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .nav-link[hidden], .nav-count[hidden] { display: none; }
-.requester-mode .search-box, .requester-mode .workspace-label, .requester-mode .reset-link { display: none; }
+.requester-mode .search-box, .requester-mode .workspace-label { display: none; }
 .request-form-panel { padding: 17px 18px; }
 .request-form { display: grid; gap: 13px; }
 .request-form label, .request-review-items label { color: #59667a; display: grid; font-size: 9px; font-weight: 600; gap: 6px; }
@@ -381,7 +378,7 @@ h1, h2, p { margin-top: 0; }
 @media (max-width: 850px) {
     .sidebar { padding-left: 10px; padding-right: 10px; width: 70px; }
     .brand { justify-content: center; margin-left: 0; margin-right: 0; }
-    .brand-copy, .workspace-label, .nav-link:not(.active) .nav-count, .sidebar-note, .reset-link, .profile > span:not(.avatar) { display: none; }
+    .brand-copy, .workspace-label, .nav-link:not(.active) .nav-count, .sidebar-note, .profile > span:not(.avatar) { display: none; }
     .nav-link { font-size: 0; gap: 0; justify-content: center; padding: 0; }
     .nav-icon { font-size: 19px; }
     .nav-count { display: inline-flex; font-size: 8px; height: 16px; min-width: 16px; position: absolute; transform: translate(15px, -10px); }
