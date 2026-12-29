@@ -48,7 +48,7 @@ function createDemoState() {
         { id: 'p-Filtro_cafe', name: 'Filtro café N4', category: 'Utilidades', unit: 'pacote', minStock: 6, stock: { central: 4, centro: 7, norte: 2, sul: 1, leste: 0 } },
         { id: 'p-Alcool', name: 'Alcool', category: 'Utilidades', unit: 'pacote', minStock: 6, stock: { central: 16, centro: 7, norte: 4, sul: 1, leste: 2 } },
         { id: 'p-cloro', name: 'Alvejante cloro', category: 'Utilidades', unit: 'pacote', minStock: 6, stock: { central: 15, centro: 7, norte: 1, sul: 3, leste: 1 } },
-        { id: 'p-desifetante', name: 'Desifetante', category: 'Utilidades', unit: 'pacote', minStock: 6, stock: { central: 20, centro: 7, norte: 1, sul: 1, leste: 1 } },
+        { id: 'p-desifetante', name: 'Desifetante', category: 'limpeza', unit: 'unidade', minStock: 6, stock: { central: 20, centro: 7, norte: 1, sul: 1, leste: 1 } },
         { id: 'p-Bom_ar', name: 'Bom Ar', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 19, centro: 7, norte: 51, sul: 1, leste: 2 } },
         { id: 'p-neutralizador', name: 'Neutralizador', category: 'limpeza', unit: 'unidade', minStock:1, stock: { central: 4, centro: 7, norte: 2, sul: 1, leste: 2 } },
         { id: 'p-esponja', name: 'Esponja Louças', category: 'Limpeza', unit: 'unidade', minStock: 6, stock: { central: 20, centro: 7, norte: 51, sul: 2, leste: 1 } },
