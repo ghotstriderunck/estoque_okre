@@ -111,7 +111,10 @@ estoque, e necessario conectar um projeto Supabase e publicar estes arquivos.
 ## Primeira carga dos dados
 
 O primeiro administrador autorizado que entrar será perguntado se quer iniciar o
-estoque compartilhado com os produtos e saldos carregados naquele navegador.
+estoque compartilhado com os dados reais salvos naquele navegador. Um navegador
+sem dados cadastrados inicia somente com as lojas, sem produtos, saldos,
+transferências ou movimentações de exemplo; cadastre os produtos e saldos reais
+depois de inicializar.
 Confirme apenas no computador que contém os dados que devem ser compartilhados.
 Depois que o banco for inicializado, os outros usuários carregam o estado do
 Supabase; dados locais diferentes não substituem nem são mesclados
