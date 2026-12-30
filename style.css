@@ -334,6 +334,10 @@ h1, h2, p { margin-top: 0; }
 .consumption-filters label { color: #59667a; font-size: 10px; font-weight: 600; }
 .consumption-period-note { color: #8994a5; font-size: 9px; line-height: 1.5; margin: 0; padding: 0 18px 12px; }
 .consumption-panel > .consumption-period-note:last-child { padding-top: 12px; }
+.consumption-summary { background: #f8faff; border: 1px solid #e8edf7; border-radius: 7px; color: #59667a; font-size: 10px; line-height: 1.5; margin: 0 18px 12px; overflow-wrap: anywhere; padding: 12px 14px; }
+.consumption-summary h3 { color: #354155; font-size: 11px; margin: 0 0 6px; }
+.consumption-summary p { margin: 4px 0 0; }
+.consumption-summary strong { color: #354155; }
 .consumption-table { min-width: 520px; }
 .report-table { min-width: 1250px; }
 .report-note { align-items: flex-start; background: #f0f4ff; border-radius: 7px; color: #7080a2; display: flex; font-size: 9px; gap: 9px; margin-top: 14px; padding: 12px 14px; }

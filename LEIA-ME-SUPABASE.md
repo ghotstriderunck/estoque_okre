@@ -112,6 +112,11 @@ estoque, e necessario conectar um projeto Supabase e publicar estes arquivos.
   o período anterior quando disponível. Os períodos podem ter durações
   diferentes. A consulta considera as 100 contagens mais recentes carregadas,
   e não altera os saldos.
+- O resumo automático agrupa os produtos exibidos conforme o consumo aumentou,
+  diminuiu ou permaneceu igual em relação ao período anterior. Produtos sem
+  dados suficientes ou com aumento de saldo não são comparados. O resumo é
+  calculado pelo aplicativo, sem serviço de inteligência artificial, e reflete
+  a busca aplicada na tela.
 
 ## Primeira carga dos dados
 
