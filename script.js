@@ -677,7 +677,8 @@ function renderStores() {
             const openTransfers = state.transfers.filter((transfer) => transfer.storeId === store.id && ['draft', 'separating', 'shipped'].includes(transfer.status)).length;
             return `<article class="store-card"><div class="store-card-top"><span class="store-avatar store-color-${index % 4}">⌂</span><span class="store-online"><i></i> Ativa</span></div><h2>${escapeHTML(store.name)}</h2><p>${escapeHTML(store.neighborhood)}</p><div class="store-metrics"><div><strong>${formatNumber(units)}</strong><small>unidades em estoque</small></div><div><strong>${state.products.length}</strong><small>produtos</small></div></div><div class="store-card-footer"><span class="${low ? 'store-alert' : 'store-ok'}">${!state.products.length ? 'Aguardando cadastro de produtos' : low ? `${low} itens com estoque baixo` : 'Estoque dentro do mínimo'}</span><span>${openTransfers} pendentes</span></div><button class="button button-soft button-full" data-action="open-store" data-store="${escapeHTML(store.id)}">Ver estoque da loja <span>→</span></button></article>`;
         }).join('') || '<div class="empty-state"><strong>Nenhuma loja encontrada</strong></div>'}</div>
-        <p class="inventory-caption">Os saldos exibidos refletem os produtos e movimentações cadastrados.</p>`;
+        <p class="inventory-caption">Os saldos exibidos refletem os produtos e movimentações cadastrados.</p>
+        ${renderStoreConsumption()}`;
 }
 
 function renderStoreDetail() {
@@ -925,6 +926,11 @@ function countConsumptionDetails(report, previous, item) {
 }
 
 function renderStoreConsumption() {
+    if (!supabaseClient) {
+        return `<section class="panel table-panel consumption-panel">
+            <div class="panel-heading table-heading"><div><h2>Consumo por loja</h2><p>As contagens compartilhadas precisam do Supabase.</p></div></div>
+        </section>`;
+    }
     const stores = state.stores;
     const periodsForStore = (storeId) => stockroomCounts
         .filter((report) => report.store_id === storeId && report.status === 'applied' && previousCountFor(report))
@@ -963,7 +969,7 @@ function renderStoreConsumption() {
     }).join('') : '';
 
     return `<section class="panel table-panel consumption-panel">
-        <div class="panel-heading table-heading"><div><h2>Consumo por loja</h2><p>Consumo estimado entre contagens confirmadas. Perdas não registradas podem estar incluídas.</p></div></div>
+        <div class="panel-heading table-heading"><div><h2>Consumo por loja</h2><p>Consumo estimado entre contagens confirmadas. Perdas não registradas podem estar incluídas.</p></div><button class="button button-outline button-small" data-action="refresh-counts">Atualizar contagens</button></div>
         <div class="filter-row consumption-filters">
             <label for="consumption-store">Loja</label><select id="consumption-store">${stores.map((candidate) => `<option value="${escapeHTML(candidate.id)}" ${candidate.id === store.id ? 'selected' : ''}>${escapeHTML(candidate.name)}</option>`).join('')}</select>
             <label for="consumption-period">Período</label><select id="consumption-period" ${periods.length ? '' : 'disabled'}>${periods.length ? periods.map((candidate) => `<option value="${escapeHTML(candidate.id)}" ${candidate.id === report.id ? 'selected' : ''}>${escapeHTML(periodLabel(previousCountFor(candidate), candidate))}</option>`).join('') : '<option>Sem período disponível</option>'}</select>
@@ -1032,8 +1038,7 @@ function renderCounts() {
                         ? `<p class="stock-count-period">Consumo desde a contagem de ${escapeHTML(formatDate(previous.created_at, true))}</p>`
                         : '<p class="stock-count-period">Primeira contagem válida desta loja; o consumo estimado aparecerá após a próxima contagem aprovada.</p>';
             return `<article class="panel stock-count-report"><div class="panel-heading table-heading"><div><h2>${escapeHTML(store?.name || 'Loja')}</h2><p>Enviada por ${escapeHTML(report.requester_email)} · ${escapeHTML(formatDate(report.created_at, true))}</p></div><span class="request-status ${statusClass}">${STOCK_COUNT_STATUS_LABELS[report.status] || 'Status desconhecido'} · ${items.length} produtos</span></div>${periodNote}<div class="table-wrap"><table class="data-table stock-count-table"><thead><tr><th>Produto</th><th>Contado</th><th>Recebido</th><th>Ajuste</th><th>Consumo estimado</th></tr></thead><tbody>${rows}</tbody></table></div>${actions}</article>`;
-        }).join('') : '<div class="empty-state compact"><strong>Nenhuma contagem encontrada.</strong><p>As contagens enviadas pelas lojas aparecerão aqui.</p></div>'}</section>
-        ${renderStoreConsumption()}`;
+        }).join('') : '<div class="empty-state compact"><strong>Nenhuma contagem encontrada.</strong><p>As contagens enviadas pelas lojas aparecerão aqui.</p></div>'}</section>`;
 }
 
 function renderMovements() {
